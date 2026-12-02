@@ -1,0 +1,393 @@
+name: primax-v2-final
+
+x-backend-env: &backend-env
+  COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-primax-v2-final}
+  POSTGRES_DB: ${POSTGRES_DB:-primax_astra_original_local}
+  POSTGRES_USER: ${POSTGRES_USER:-astra_original}
+  NODE_ENV: production
+  APP_MODE: local
+  ACADEMIC_IDENTITY_CHECK: "true"
+  ACCOUNT_VERIFICATION_PROVIDER: local-demo
+  PORT: 3000
+  DATABASE_URL: postgresql://${POSTGRES_USER:-astra_original}:${POSTGRES_PASSWORD:-LOCAL_DEMO_ASTRA_ORIGINAL_postgres_password_2026}@postgres:5432/${POSTGRES_DB:-primax_astra_original_local}?schema=public
+  DATABASE_URL_UNPOOLED: postgresql://${POSTGRES_USER:-astra_original}:${POSTGRES_PASSWORD:-LOCAL_DEMO_ASTRA_ORIGINAL_postgres_password_2026}@postgres:5432/${POSTGRES_DB:-primax_astra_original_local}?schema=public
+  DATABASE_PURPOSE: local-v12.1-demo
+  JWT_SECRET: ${JWT_SECRET:-LOCAL_DEMO_ASTRA_ORIGINAL_jwt_secret_at_least_32_characters}
+  KIOSK_API_KEY: ${KIOSK_API_KEY:-LOCAL_DEMO_ASTRA_ORIGINAL_kiosk_key_at_least_32_characters}
+  KIOSK_GATEWAY_SECRET: ${KIOSK_GATEWAY_SECRET:-LOCAL_DEMO_ASTRA_ORIGINAL_gateway_secret_at_least_32_characters}
+  KIOSK_OPERATOR_USER: ${KIOSK_OPERATOR_USER:-operador-original}
+  KIOSK_OPERATOR_PASSWORD_HASH: ${KIOSK_OPERATOR_PASSWORD_HASH:-$$2b$$12$$2Sdfa9QqcTZu7F/b8L/ezOEsx8n8YkQntBmIQP3a8c6F8OYZFdPr.}
+  KIOSK_STATION_ID: ${KIOSK_STATION_ID:-}
+  KIOSK_REDIS_URL: redis://:${REDIS_PASSWORD:-LOCAL_DEMO_ASTRA_ORIGINAL_redis_password_at_least_32_characters}@redis:6379/0
+  KIOSK_SESSION_NAMESPACE: astra-original-local
+  PRIME_DEBT_LIMIT: ${PRIME_DEBT_LIMIT:-200}
+  OCR_SERVICE_SECRET: ${OCR_SERVICE_SECRET:-LOCAL_DEMO_ASTRA_ORIGINAL_ocr_secret_at_least_32_characters}
+  KIOSK_STATION_CODE: PRIMAX-SUR
+  PLATE_CONFIDENCE_THRESHOLD: ${PLATE_CONFIDENCE_THRESHOLD:-0.75}
+  PLATE_RECOGNITION_URL: ${PLATE_RECOGNITION_URL:-http://plate-recognition:8000}
+  PLATE_RECOGNITION_ENABLED: ${PLATE_RECOGNITION_ENABLED:-true}
+  PASSWORD_RESET_DELIVERY: disabled
+  PASSWORD_RESET_TTL_MINUTES: 10
+  PASSWORD_RESET_MAX_ATTEMPTS: 5
+  PRIMAX_CONTROL_PUBLIC_URL: ${PRIMAX_CONTROL_PUBLIC_URL:-http://localhost:${FRONTEND3_PORT:-28283}}
+  PAYMENT_ENV: demo
+  DEMO_WALLET_ENABLED: "true"
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-OriginalPrimeDemo2026!}
+  DEMO_CONTROL_ADMIN_ENABLED: ${DEMO_CONTROL_ADMIN_ENABLED:-true}
+  DEMO_CONTROL_ADMIN_EMAIL: ${DEMO_CONTROL_ADMIN_EMAIL:-control-original@primax.local}
+  DEMO_CONTROL_ADMIN_PASSWORD: ${DEMO_CONTROL_ADMIN_PASSWORD:-OriginalControlDemo2026!}
+  DEMO_OPERATIONS_ENABLED: ${DEMO_OPERATIONS_ENABLED:-true}
+  DEMO_ENCARGADO_EMAIL: ${DEMO_ENCARGADO_EMAIL:-encargado-original@primax.local}
+  DEMO_ENCARGADO_PASSWORD: ${DEMO_ENCARGADO_PASSWORD:-OriginalEncargadoDemo2026!}
+  SHOW_DEMO_ADMIN_CREDENTIALS: "false"
+  SOLES_PER_POINT: ${SOLES_PER_POINT:-9}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:28281,http://127.0.0.1:28281,http://localhost:28282,http://127.0.0.1:28282,http://localhost:28283,http://127.0.0.1:28283}
+
+services:
+  postgres:
+    image: postgres:17.6-bookworm
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_DB: ${POSTGRES_DB:-primax_astra_original_local}
+      POSTGRES_USER: ${POSTGRES_USER:-astra_original}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-LOCAL_DEMO_ASTRA_ORIGINAL_postgres_password_2026}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [data]
+    depends_on:
+      volume-guard: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  redis:
+    image: redis:7.4-alpine
+    depends_on:
+      volume-guard: { condition: service_completed_successfully }
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-LOCAL_DEMO_ASTRA_ORIGINAL_redis_password_at_least_32_characters}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-LOCAL_DEMO_ASTRA_ORIGINAL_redis_password_at_least_32_characters}
+    volumes:
+      - redis_data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping 2>/dev/null | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  plate-recognition:
+    pull_policy: build
+    build: ./PlateRecognition
+    environment:
+      OCR_SERVICE_SECRET: ${OCR_SERVICE_SECRET:-LOCAL_DEMO_ASTRA_ORIGINAL_ocr_secret_at_least_32_characters}
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  volume-guard:
+    pull_policy: build
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-volume-guard:lot4
+    build:
+      context: ./Backend
+      target: compose-init
+    user: "0:0"
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-primax-v2-final}
+    command: ["node", "scripts/compose-volume-guard.cjs"]
+    volumes:
+      - postgres_data:/volumes/postgres
+      - redis_data:/volumes/redis
+      - print_data:/volumes/print
+      - bootstrap_state:/volumes/bootstrap
+    network_mode: none
+    restart: "no"
+    security_opt: [no-new-privileges:true]
+
+  bootstrap:
+    pull_policy: build
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-init:lot4
+    build:
+      context: ./Backend
+      target: compose-init
+    environment: *backend-env
+    command: ["node", "scripts/compose-bootstrap.cjs"]
+    volumes:
+      - bootstrap_state:/state
+    depends_on:
+      postgres: { condition: service_healthy }
+      volume-guard: { condition: service_completed_successfully }
+    networks: [data]
+    restart: "no"
+    security_opt: [no-new-privileges:true]
+
+  identity-service: &domain-service
+    pull_policy: build
+    build:
+      context: ./Backend
+      target: identity
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-identity:lot4
+    environment: *backend-env
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      bootstrap: { condition: service_completed_successfully }
+      plate-recognition: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  catalog-service:
+    <<: *domain-service
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-catalog:lot4
+    build:
+      context: ./Backend
+      target: catalog
+
+  commerce-service:
+    <<: *domain-service
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-commerce:lot4
+    build:
+      context: ./Backend
+      target: commerce
+
+  administration-service:
+    <<: *domain-service
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-administration:lot4
+    build:
+      context: ./Backend
+      target: administration
+
+  backend:
+    pull_policy: build
+    build:
+      context: ./Backend
+      dockerfile: gateway/Dockerfile
+    image: ${COMPOSE_PROJECT_NAME:-primax-v2-final}-gateway:lot4
+    command: ["node", "gateway/server.cjs"]
+    environment:
+      PORT: 3000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:28281,http://127.0.0.1:28281,http://localhost:28282,http://127.0.0.1:28282,http://localhost:28283,http://127.0.0.1:28283}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-28200}:3000"
+    networks: [web, data]
+    depends_on:
+      identity-service: { condition: service_healthy }
+      catalog-service: { condition: service_healthy }
+      commerce-service: { condition: service_healthy }
+      administration-service: { condition: service_healthy }
+      print-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  fuelflow-gateway:
+    pull_policy: build
+    build:
+      context: ./Frontend_1_FuelFlow
+      target: gateway
+    environment:
+      FUELFLOW_PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND1_PORT:-28281}
+      FUELFLOW_COOKIE_SCOPE: ${FRONTEND1_PORT:-28281}
+      FUELFLOW_TERMINAL_CODE: PRIMAX-SUR-T01
+      BACKEND_ORIGIN: http://backend:3000
+      FUELFLOW_LOCAL_HTTP: "true"
+      KIOSK_GATEWAY_SECRET: ${KIOSK_GATEWAY_SECRET:-LOCAL_DEMO_ASTRA_ORIGINAL_gateway_secret_at_least_32_characters}
+    networks: [web]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  frontend1:
+    pull_policy: build
+    build:
+      context: ./Frontend_1_FuelFlow
+      args:
+        FUELFLOW_DEMO: "0"
+        FUELFLOW_KIOSK_AUTH: "true"
+        FUELFLOW_PRINT_DEMO: ${FUELFLOW_PRINT_DEMO:-true}
+    environment:
+      FUELFLOW_GATEWAY_UPSTREAM: http://fuelflow-gateway:3001
+      PRIME_WEB_PORT: ${FRONTEND2_PORT:-28282}
+    ports:
+      - "127.0.0.1:${FRONTEND1_PORT:-28281}:80"
+    networks: [web]
+    depends_on:
+      fuelflow-gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  fuelflow-gateway-t02:
+    pull_policy: build
+    build:
+      context: ./Frontend_1_FuelFlow
+      target: gateway
+    environment:
+      FUELFLOW_PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND1_T02_PORT:-28284}
+      FUELFLOW_COOKIE_SCOPE: ${FRONTEND1_T02_PORT:-28284}
+      FUELFLOW_TERMINAL_CODE: PRIMAX-SUR-T02
+      BACKEND_ORIGIN: http://backend:3000
+      FUELFLOW_LOCAL_HTTP: "true"
+      KIOSK_GATEWAY_SECRET: ${KIOSK_GATEWAY_SECRET:-LOCAL_DEMO_ASTRA_ORIGINAL_gateway_secret_at_least_32_characters}
+    networks: [web]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  fuelflow-t02:
+    pull_policy: build
+    build:
+      context: ./Frontend_1_FuelFlow
+      args:
+        FUELFLOW_DEMO: "0"
+        FUELFLOW_KIOSK_AUTH: "true"
+        FUELFLOW_PRINT_DEMO: ${FUELFLOW_PRINT_DEMO:-true}
+    environment:
+      FUELFLOW_GATEWAY_UPSTREAM: http://fuelflow-gateway-t02:3001
+      PRIME_WEB_PORT: ${FRONTEND2_PORT:-28282}
+    ports:
+      - "127.0.0.1:${FRONTEND1_T02_PORT:-28284}:80"
+    networks: [web]
+    depends_on:
+      fuelflow-gateway-t02: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  frontend2:
+    pull_policy: build
+    build:
+      context: ./Frontend_2_PrimaxPrime
+      args:
+        PRIME_API_BASE_URL: /api/v1
+    environment:
+      BACKEND_UPSTREAM: http://backend:3000
+    ports:
+      - "127.0.0.1:${FRONTEND2_PORT:-28282}:80"
+    networks: [web]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  frontend3:
+    pull_policy: build
+    build:
+      context: ./Frontend_3_PrimaxControl
+      args:
+        FUELFLOW_PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND1_PORT:-28281}
+        FUELFLOW_T02_PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND1_T02_PORT:-28284}
+    environment:
+      BACKEND_UPSTREAM: http://backend:3000
+    ports:
+      - "127.0.0.1:${FRONTEND3_PORT:-28283}:80"
+    networks: [web]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  print-service:
+    pull_policy: build
+    build: ./PrintAgent
+    depends_on:
+      volume-guard: { condition: service_completed_successfully }
+    volumes: ["print_data:/data"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  backend-tests:
+    pull_policy: build
+    profiles: [test]
+    build:
+      context: ./Backend
+      target: test
+    environment: *backend-env
+    command: ["npm", "test", "--", "--silent"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [data]
+    restart: "no"
+
+volumes:
+  bootstrap_state:
+    labels: { io.primax.purpose: original-synthetic-lot4 }
+  print_data:
+    labels: { io.primax.purpose: original-synthetic-lot4 }
+  postgres_data:
+    labels: { io.primax.purpose: original-synthetic-lot4 }
+  redis_data:
+    labels: { io.primax.purpose: original-synthetic-lot4 }
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: ${ASTRA_WEB_SUBNET:-10.248.221.0/24}
+  data:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ASTRA_DATA_SUBNET:-10.248.220.0/24}

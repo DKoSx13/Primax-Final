@@ -1,0 +1,51 @@
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+!**/.env.example
+!**/academic.env.example
+**/config.local.json
+**/*credentials*.json
+**/*secrets*.json
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/local.properties
+
+# Dependencias y resultados generados
+**/node_modules/
+services/identity/generated/
+**/.venv/
+**/dist/
+**/build/
+**/.cache/
+**/.pytest_cache/
+**/__pycache__/
+**/*.pyc
+**/*.dump
+**/*.sqlite
+**/*.db
+**/*.log
+**/*.tmp
+**/test-results/
+**/coverage/
+**/.vercel/
+**/www/
+**/android/.gradle/
+
+# Archivos locales de agentes
+.agents/
+.codex/
+skills-lock.json
+.playwright-mcp/
+**/playwright-report/
+**/venv/
+PrintAgent/data*/
+.neon
+# Full Astra Playwright JSON is retained locally / uploaded by CI; summaries are tracked.
+Docs/astra/evidence/browser*-results.json
+Docs/astra/evidence/browser-public-summary.json
+Docs/astra/previous-run/
