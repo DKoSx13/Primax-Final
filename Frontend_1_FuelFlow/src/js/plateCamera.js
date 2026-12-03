@@ -60,12 +60,17 @@ export function openPlateCamera(onRecognized, kind = 'plate') {
   const file=event.target.files[0];if(!file)return;if(file.size>2000000){status.textContent='La imagen debe ocupar menos de 2 MB.';return;}
   let bitmap;try{bitmap=await createImageBitmap(file);await recognize(bitmap);}catch{if(!closed)status.textContent='Imagen no válida. Usa PNG o JPEG.';}finally{bitmap?.close();}
  };
- (async()=>{try{
+ void (async()=>{try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('La cámara requiere localhost o HTTPS. Usa ingreso manual.');
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
   if(closed){stream.getTracks().forEach(track=>track.stop());return;}
   video.srcObject=stream;await video.play();if(closed)return;capture.disabled=false;status.textContent='Cámara lista. Captura la imagen.';
- }catch(error){if(!closed)status.textContent=error.name==='NotAllowedError'?'Permiso de cámara denegado. Usa ingreso manual.':error.message;}})();
+ }catch(error){
+  if(closed)return;
+  stream?.getTracks().forEach(track=>track.stop());
+  stream=undefined;video.srcObject=null;capture.disabled=true;
+  status.textContent=error.name==='NotAllowedError'?'Permiso de cámara denegado. Usa ingreso manual.':error.message;
+ }})();
  return stop;
 }
 
