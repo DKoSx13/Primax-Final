@@ -26,4 +26,4 @@ El esquema Prisma evoluciona por migraciones. Si una consulta de ejemplo ya no c
 
 PostgreSQL no publica un puerto al host por defecto. Si necesitas una herramienta gráfica, prepara un override de loopback revisado y temporal; no abras la DB a la LAN. No ejecutes `docker compose down -v`, `migrate reset` o `db push` como herramienta de consulta.
 
-Para staging futuro, usa solo el checklist [STAGING-READINESS.md](STAGING-READINESS.md); esta fase no se conectó a Neon ni migró una base remota.
+Para configuración pública consulte la [guía de Vercel](../final/vercel.md).
