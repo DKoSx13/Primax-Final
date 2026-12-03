@@ -1,4 +1,5 @@
 const http = require('node:http');
+const https = require('node:https');
 const { URL } = require('node:url');
 const { randomUUID } = require('node:crypto');
 const { serviceFor } = require('./routes.cjs');
@@ -8,6 +9,11 @@ const origins = Object.fromEntries(['identity','catalog','commerce','administrat
 const healthOrigins = { ...origins };
 if (process.env.CATALOG_INTERNAL_HEALTH_URL) healthOrigins.catalogRead = process.env.CATALOG_INTERNAL_HEALTH_URL;
 origins.ocr = process.env.OCR_URL || 'http://plate-recognition:8000';
+for (const [name, origin] of Object.entries({ ...origins, ...healthOrigins })) {
+  const target = new URL(origin);
+  if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password)
+    throw new Error(`Invalid upstream origin for ${name}`);
+}
 const cors = (process.env.CORS_ORIGINS || '').split(',');
 const timeout = 15000;
 function json(res, status, body) {
@@ -44,13 +50,14 @@ const server = http.createServer(async (req, res) => {
   if (!service) return json(res, 404, { message: 'Ruta no encontrada', requestId: id });
   const targetPath = docs ? req.url.slice(('/docs/' + service).length) : req.url;
   const target = new URL(origins[service]);
+  const transport = target.protocol === 'https:' ? https : http;
   const started = Date.now();
   res.on('finish', () => console.log(JSON.stringify({ requestId: id, service, method: req.method, status: res.statusCode, durationMs: Date.now() - started })));
   const headers = { ...req.headers, host: target.host, 'x-request-id': id };
   // Drop hop-by-hop headers; retain cookies, authorization and exact signed path/body.
   for (const token of String(headers.connection || '').split(',')) delete headers[token.trim().toLowerCase()];
   for (const key of ['connection','keep-alive','proxy-authorization','proxy-authenticate','te','trailer','upgrade','transfer-encoding']) delete headers[key];
-  const upstream = http.request({ hostname: target.hostname, port: target.port || 80,
+  const upstream = transport.request({ protocol: target.protocol, hostname: target.hostname, port: target.port || undefined,
     method: req.method, path: targetPath, headers, timeout }, response => {
     const out = { ...response.headers, 'x-request-id': id };
     delete out.connection;
