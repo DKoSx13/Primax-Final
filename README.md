@@ -64,6 +64,8 @@ Swagger local está disponible en `http://127.0.0.1:28200/docs/<dominio>/api/doc
 
 PostgreSQL, Redis, los trabajos de impresión y el bootstrap usan cuatro volúmenes del proyecto `primax-v2-final`. Detener el stack con `docker compose stop` y volver a iniciarlo conserva los datos. El guard verifica la propiedad de los volúmenes y el bootstrap valida los checksums de migraciones y conserva los datos iniciales. Mantenga los SQL ya aplicados y agregue una migración para futuros cambios de esquema.
 
+Si al actualizar una instalación anterior Docker reasigna la red y `bootstrap` deja de resolver `postgres`, ejecute `docker compose up -d --force-recreate`. Compose vuelve a crear los alias de los contenedores y reutiliza los volúmenes existentes.
+
 ```sh
 docker compose ps -a
 docker compose logs --tail 100
