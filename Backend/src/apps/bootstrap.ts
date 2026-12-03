@@ -3,6 +3,7 @@ import { Logger, Module, Type } from '@nestjs/common';
 import { NestFactory, APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { kioskThrottlerOptions } from '../kiosk/kiosk.service';
 import { validateEnvironment } from '../config/environment';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,9 +20,7 @@ export async function bootstrapDomain(name: string, domains: Type<unknown>[]) {
     imports: [
       ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
       PrismaModule, AlertsModule, AuthCoreModule, HealthModule,
-      ThrottlerModule.forRoot([{ ttl: 60000, limit: 120,
-        skipIf: ctx => Boolean(ctx.switchToHttp().getRequest().headers['x-kiosk-signature']),
-      }]),
+      ThrottlerModule.forRootAsync(kioskThrottlerOptions),
       ...domains,
     ],
     providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

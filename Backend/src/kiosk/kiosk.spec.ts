@@ -110,6 +110,14 @@ function fixture() {
   return { a, b, store, db, config, login };
 }
 describe('operator security across independent function instances', () => {
+  it('exempts only requests with a current verified gateway signature', () => {
+    const { a } = fixture();
+    const path = '/api/v1/kiosk/session';
+    expect(a.isSignedGatewayRequest(request(path))).toBe(true);
+    const expired = String(Date.now() - 60000);
+    expect(a.isSignedGatewayRequest(request(path, 'GET', null, '', '', expired))).toBe(false);
+  });
+
   it.each(['cancel', 'demo-confirm', 'progress', 'release', 'intervention'])('binds ordinary %s to its operation before dispatch', async action => {
     const { a, db, login, store } = fixture();
     const session = await login();

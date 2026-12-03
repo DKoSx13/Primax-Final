@@ -30,6 +30,7 @@ describe('OCR gateway', () => {
     expect(result.recognized).toBe(true);
     expect(result.vehicle).toEqual({ plate: 'ABC-123' });
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/recognize'), expect.objectContaining({
+      redirect: 'error',
       headers: expect.objectContaining({ Authorization: 'Bearer test-ocr-service-secret-with-32-characters' }),
     }));
   });

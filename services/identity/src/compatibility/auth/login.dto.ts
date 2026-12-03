@@ -32,7 +32,7 @@ export class LoginDto {
   )
   @IsString()
   @MaxLength(254)
-  @Matches(/^(?:[^@\s]+@[^@\s]+\.[^@\s]+|\d{8})$/)
+  @Matches(/^(?:[^@\s]+@[^@\s][^@.\s]*\.[^@\s]+|\d{8})$/)
   identifier?: string;
 
   // Backward-compatible email request; both forms use the same authentication.

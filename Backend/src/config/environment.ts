@@ -171,8 +171,6 @@ export function validateEnvironment(env: Record<string, unknown>) {
       throw new Error('Production SMTP cannot use a loopback host');
     if (!env.CORS_ORIGINS)
       throw new Error('Explicit production origins required');
-    if (!String(env.PLATE_RECOGNITION_URL ?? '').startsWith('https://'))
-      throw new Error('Production OCR requires HTTPS');
   }
   const port = Number(env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -223,26 +221,31 @@ export function validateEnvironment(env: Record<string, unknown>) {
   }
   if (!['http:', 'https:'].includes(ocrUrl.protocol))
     throw new Error('Invalid PLATE_RECOGNITION_URL');
-  if (env.APP_MODE === 'production' && env.PLATE_RECOGNITION_ENABLED !== 'false' &&
-      (ocrUrl.protocol !== 'https:' || ocrUrl.username || ocrUrl.password || ocrUrl.search || ocrUrl.hash))
-    throw new Error('Production OCR requires a private HTTPS origin without embedded credentials');
-  if (env.APP_MODE === 'academic' && env.PLATE_RECOGNITION_ENABLED !== 'false') {
-    // Render private services use a single-label internal hostname and HTTP.
-    // Only the dedicated staging OCR service may use that exception.
-    const renderPrivateOcr =
-      ocrUrl.protocol === 'http:' &&
-      /^primax-v12-1-ocr-staging-[a-z0-9]+$/.test(ocrUrl.hostname) &&
-      ocrUrl.port === '8000' &&
-      ocrUrl.pathname === '/' &&
-      !ocrUrl.username && !ocrUrl.password && !ocrUrl.search && !ocrUrl.hash;
-    if (ocrUrl.protocol !== 'https:' && !renderPrivateOcr)
-      throw new Error('Academic OCR requires HTTPS or the dedicated Render private service');
-    if (String(env.OCR_SERVICE_SECRET ?? '').length < 32 ||
-        String(env.OCR_SERVICE_SECRET).includes('REPLACE_'))
-      throw new Error('OCR_SERVICE_SECRET must be a private random secret');
-    if (ocrUrl.protocol === 'https:' &&
-        (ocrUrl.username || ocrUrl.password || ocrUrl.search || ocrUrl.hash || ocrUrl.pathname !== '/'))
-      throw new Error('Academic OCR URL must be an HTTPS origin');
+  if (env.PLATE_RECOGNITION_ENABLED !== 'false') {
+    if (ocrUrl.username || ocrUrl.password || ocrUrl.search || ocrUrl.hash)
+      throw new Error('OCR URL cannot include credentials, query or fragment');
+
+    const mode = String(env.APP_MODE ?? 'local');
+    if (mode === 'local' && ocrUrl.protocol === 'http:' &&
+        !['plate-recognition', 'localhost', '127.0.0.1', '[::1]'].includes(ocrUrl.hostname))
+      throw new Error('Local OCR over HTTP requires the Docker service or loopback');
+    if (mode === 'production' && ocrUrl.protocol !== 'https:')
+      throw new Error('Production OCR requires HTTPS');
+
+    if (mode === 'academic') {
+      // Render private staging services use a single-label DNS name.
+      const renderPrivateOcr =
+        ocrUrl.protocol === 'http:' &&
+        /^primax-v12-1-ocr-staging-[a-z0-9]+$/.test(ocrUrl.hostname) &&
+        ocrUrl.port === '8000';
+      if (ocrUrl.pathname !== '/' || (ocrUrl.protocol !== 'https:' && !renderPrivateOcr))
+        throw new Error('Academic OCR requires HTTPS or the dedicated Render private service');
+    }
+    if (mode !== 'local') {
+      const secret = String(env.OCR_SERVICE_SECRET ?? '');
+      if (secret.length < 32 || secret.includes('REPLACE_') || secret.includes('LOCAL_DEMO'))
+        throw new Error('OCR_SERVICE_SECRET must be a private random secret');
+    }
   }
   return {
     ...env,

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { kioskThrottlerOptions } from './kiosk/kiosk.service';
 import { validateEnvironment } from './config/environment';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
@@ -22,18 +23,7 @@ import { AssistanceModule } from './assistance/assistance.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     PrismaModule,
-    // Signed gateway requests are independently authenticated and throttled in Redis.
-    // A forged signature is rejected by AccessGuard/KioskService, never treated as a member request.
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 120,
-        skipIf: (context) =>
-          Boolean(
-            context.switchToHttp().getRequest().headers['x-kiosk-signature'],
-          ),
-      },
-    ]),
+    ThrottlerModule.forRootAsync(kioskThrottlerOptions),
     AlertsModule,
     AuthModule,
     MembershipsModule,

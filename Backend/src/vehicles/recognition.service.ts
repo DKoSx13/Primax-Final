@@ -27,9 +27,10 @@ export class RecognitionService {
         this.config.get<string>(
           'PLATE_RECOGNITION_URL',
           'http://plate-recognition:8000',
-        ) + '/recognize',
+        ).replace(/\/$/, '') + '/recognize',
         {
           method: 'POST',
+          redirect: 'error',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${this.config.getOrThrow<string>('OCR_SERVICE_SECRET')}`,

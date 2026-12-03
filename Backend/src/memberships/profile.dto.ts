@@ -11,13 +11,24 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PlateDto } from '../vehicles/plate.dto';
 
-export const cleanText = (value: unknown) =>
-  typeof value === 'string'
-    ? [...value.replace(/<[^>]*>/g, '')]
-        .filter((char) => char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127)
-        .join('')
-        .trim()
-    : value;
+export function cleanText(value: unknown) {
+  if (typeof value !== 'string') return value;
+  const parts: string[] = [];
+  let start = 0;
+  let open = value.indexOf('<', start);
+  while (open !== -1) {
+    const close = value.indexOf('>', open + 1);
+    if (close === -1) break;
+    parts.push(value.slice(start, open));
+    start = close + 1;
+    open = value.indexOf('<', start);
+  }
+  parts.push(value.slice(start));
+  return [...parts.join('')]
+    .filter((char) => char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127)
+    .join('')
+    .trim();
+}
 
 export function assertIdentity(value: {
   dni?: string | null;

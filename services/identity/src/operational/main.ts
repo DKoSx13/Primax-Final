@@ -3,6 +3,7 @@ import { Global, Module } from "@nestjs/common";
 import { NestFactory, APP_GUARD } from "@nestjs/core";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { kioskThrottlerOptions } from "../compatibility/kiosk/kiosk.service";
 import { AuthCoreModule } from "../compatibility/auth/auth.module";
 import { AuthController } from "../compatibility/auth/auth.controller";
 import { AdminController } from "../compatibility/auth/admin.controller";
@@ -97,14 +98,7 @@ class Dependencies {}
     MembershipsModule,
     VehiclesModule,
     HealthModule,
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 120,
-        skipIf: (ctx) =>
-          Boolean(ctx.switchToHttp().getRequest().headers["x-kiosk-signature"]),
-      },
-    ]),
+    ThrottlerModule.forRootAsync(kioskThrottlerOptions),
   ],
   controllers: [AuthController, AdminController, OperationalKioskController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
