@@ -385,9 +385,9 @@ networks:
   web:
     ipam:
       config:
-        - subnet: ${ASTRA_WEB_SUBNET:-10.248.221.0/24}
+        - subnet: ${ASTRA_WEB_SUBNET:-}
   data:
     internal: true
     ipam:
       config:
-        - subnet: ${ASTRA_DATA_SUBNET:-10.248.220.0/24}
+        - subnet: ${ASTRA_DATA_SUBNET:-}
