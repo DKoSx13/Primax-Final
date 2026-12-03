@@ -1,10 +1,10 @@
-# Backend V12.1
+# Backend
 
 NestJS, TypeScript, Prisma 6 y PostgreSQL. El Backend es la autoridad para autenticación, alcance administrativo, estado de pagos demo, reservas, inventario, movimientos, operaciones y recibos.
 
 ## Ejecución
 
-Para la integración local completa, sigue [README V12.1](../README.md) y levanta `../compose.yaml`. No conectes el perfil local a V10, V11, Neon ni a bases compartidas. `.env` contiene únicamente secretos locales ignorados; el Compose los inyecta en contenedores.
+Para levantar el stack desde la raíz, siga la [instalación local](../README.md). El gateway y los cuatro servicios de dominio se ejecutan en contenedores separados.
 
 Comandos de desarrollo desde este directorio:
 
@@ -16,7 +16,7 @@ npm test
 npm run test:safety
 ```
 
-`npm run prisma:migrate` usa el wrapper de seguridad y solo admite destino local. Migraciones remotas de staging se describen en [STAGING-READINESS](../docs/STAGING-READINESS.md) y requieren aprobación independiente. No usar `db push`, `migrate reset` ni eliminar volúmenes.
+`npm run prisma:migrate` usa el wrapper de seguridad y solo admite destino local. Para una instalación con base gestionada, consulte la [configuración de infraestructura](../Infrastructure/v2-staging/README.md).
 
 ## Esquema y datos
 
@@ -32,4 +32,4 @@ Las áreas principales incluyen memberships/wallet, autorizaciones de combustibl
 - No registrar credenciales, cookies, JWT, tokens de verificación, URLs con contraseñas ni imágenes OCR.
 - No configures credenciales financieras comerciales para el perfil demo.
 
-La preparación futura y sus límites están en [STAGING-READINESS](../docs/STAGING-READINESS.md).
+Consulte la [configuración del perfil público](../Docs/final/vercel.md).

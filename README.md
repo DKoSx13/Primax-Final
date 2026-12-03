@@ -1,28 +1,18 @@
-# Primax V2 — FuelFlow, Prime y Control
+# Primax Final
 
-Prototipo académico de autoservicio de combustible: FuelFlow para la terminal,
-Primax Prime para clientes y Primax Control para personal autorizado. Conserva
-PostgreSQL/Prisma, OCR local y las reglas de pago, reserva y cierre existentes.
+Monorepo académico de autoservicio de combustible. FuelFlow opera los terminales, Primax Prime atiende a clientes y Primax Control reúne las funciones del personal autorizado.
 
-## Inicio desde GitHub
+## Instalar
 
-Requisitos: Git y Docker Engine con Compose v2 o Docker Desktop en modo Linux.
-Reservar como referencia 4 GB de memoria libre y 15 GB libres para imágenes, caché y volúmenes; la primera
-construcción necesita Internet. No hace falta instalar Node, Python ni PostgreSQL.
+Requiere Git, conexión a Internet para la primera compilación y Docker con Compose v2 o posterior. En Windows use Docker Desktop con contenedores Linux. Reserve como referencia 4 GB de RAM y 15 GB de almacenamiento para Docker.
 
-```bash
+```sh
 git clone https://github.com/DKoSx13/Primax-Final.git
 cd Primax-Final
 docker compose up -d
 ```
 
-No hay que copiar `.env.example`. Compose incluye valores públicos **solo para
-demostración local**, construye las aplicaciones, espera PostgreSQL, aplica
-migraciones y ejecuta los tres seeds originales sobre volúmenes nuevos propios.
-El primer inicio puede tardar varios minutos. `docker compose ps -a` muestra
-15 servicios saludables y dos jobs con código 0: `volume-guard` y `bootstrap`.
-El guard rechaza volúmenes desconocidos; los siguientes arranques verifican el
-estado, aplican únicamente las migraciones pendientes y conservan los datos de los seeds. [Guía vigente del Lote 4](Docs/astra/primax-lot4-compose-runbook.md).
+Los valores de demostración vienen incluidos en Compose. El primer arranque prepara los volúmenes, aplica las migraciones y carga los datos iniciales. Compruebe el resultado con `docker compose ps -a`. Deben aparecer 15 servicios saludables y dos jobs finalizados con código 0, `volume-guard` y `bootstrap`.
 
 | Aplicación | Directorio real | URL |
 | --- | --- | --- |
@@ -36,7 +26,7 @@ Prime conserva su proyecto Android/Capacitor; no se necesita una APK. Todos los
 frontends usan `/api/v1` en su propio origen. FuelFlow conserva además su gateway
 de sesiones, firma HMAC y protección CSRF.
 
-## Cuentas y recorrido demo
+## Cuentas de demostración
 
 | Cuenta | Usuario | Contraseña demo |
 | --- | --- | --- |
@@ -45,177 +35,43 @@ de sesiones, firma HMAC y protección CSRF.
 | Encargado | `encargado-original@primax.local` | `OriginalEncargadoDemo2026!` |
 | Operador compatible con login anterior | `operador-original` | `OriginalOperadorDemo2026!` |
 
-1. Abrir FuelFlow directamente: `PRIMAX-SUR-T01` está disponible automáticamente,
-   sin iniciar sesión ni habilitarla desde Control. El dashboard muestra su estado
-   en modo de solo lectura. Se conservan los bloqueos por fallos reales de seguridad.
-2. Abrir FuelFlow, seleccionar idioma e iniciar. Usar `ABC-123` para el cliente
-   demo o introducir manualmente otra placa válida. OCR acepta imágenes.
-3. Elegir combustible y prepago con Yape o Plin demo. TARJETA conserva su
-   restricción preexistente y no se certifica como recorrido válido. Los pagos
-   digitales deben confirmarse en su flujo demo antes de autorizar el despacho.
-4. Finalizar con boleta o factura demo. **No imprimir y finalizar** cierra normalmente;
-   **Imprimir y finalizar** guarda un trabajo simulado e informa que no se imprimió papel.
-5. Consultar el consumo en Prime y la operación/comprobante en Control.
+Las contraseñas de la tabla pertenecen al perfil local. FuelFlow T01 y T02 se habilitan automáticamente y el cliente puede iniciar una atención desde la pantalla inicial. La cuenta de operador corresponde al acceso compatible anterior.
 
-Una atención vacía abandonada se recupera automáticamente después de dos minutos
-sin actividad, verificando que no exista evidencia financiera, de inventario ni
-incidencias pendientes. La sesión original mantiene su actividad mientras está
-abierta y visible. Un pago o despacho pendiente nunca se elimina por tiempo:
-requiere recuperar la sesión original o una intervención autorizada.
-Ver [recuperación de terminal y logos PNG](Docs/architecture/recuperacion-terminal-y-logotipos.md).
+## Recorridos de aceptación
 
-Prime comienza sin saldo artificial. Su recarga demo permite probar postpago con
-saldo Prime. Se mantienen precios confirmados, límites, idempotencia por
-`operationId` e historial. No se acepta efectivo. Los comprobantes son
-demostrativos: **no constituyen emisión electrónica SUNAT**.
+1. **FuelFlow T01.** Inicie una atención e introduzca `ABC-123` por teclado. Seleccione combustible, prepago y Yape o Plin demo. Confirme el pago, espere el despacho y finalice con boleta. Use **No imprimir y finalizar** y compruebe que la terminal vuelve a estar disponible.
+2. **FuelFlow T02.** Abra el segundo puerto en otra pestaña y compruebe en Control que corresponde a `PRIMAX-SUR-T02`. Si quiere probar OCR, suba la [imagen de placa de prueba](PlateRecognition/fixtures/ABC-123.png). Complete una operación demo y pulse **Imprimir y finalizar**. Compruebe que se registra el trabajo simulado y que el resultado identifica la simulación. Puede pedir asistencia desde una atención y resolverla desde Control.
+3. **Primax Prime.** Entre como cliente demo y revise membresía, vehículos, consumos y puntos. Puede recargar saldo demo y volver a FuelFlow para probar postpago. Para probar el registro con una cuenta distinta use un DNI sintético libre, `00000001` o `00000002`. `00000003` representa a una persona menor de edad. En **Membresía → Verificar mi cuenta**, solicite y confirme un código local.
+4. **Primax Control.** Entre como administrador, seleccione Primax Sur y revise los estados de T01 y T02, operaciones, inventario y comprobantes. Localice la boleta de FuelFlow y verifique que una reimpresión conserva su número. Repita con la cuenta de encargado para comprobar el alcance asignado.
 
-Las boletas reciben `EB01-0001`, `EB01-0002`… y las facturas `FT01-0001`,
-`FT01-0002`… desde PostgreSQL, con secuencias independientes y persistentes.
-Cada venta conserva un único registro `Receipt`, visible en FuelFlow, Prime,
-Control y el contrato de impresión. Reimprimir no emite otro número. Después de
-9999 se continúa con 10000; un rollback puede dejar un hueco y nunca reutiliza
-el valor reservado. [Implementación y validación](Docs/architecture/integracion-frontends-comprobantes.md).
+El perfil local usa pagos, comprobantes e impresión simulados. La numeración de boletas y facturas es persistente. Una atención vacía se libera tras dos minutos sin actividad. Un estado con evidencia de pago o despacho requiere recuperar la sesión o intervención autorizada. SMTP está deshabilitado en la demostración.
 
-## Arquitectura ejecutable
+## Arquitectura
 
-NestJS 11, Node 22, TypeScript, Prisma 6, PostgreSQL 17, Redis 7, JavaScript,
-HTML/CSS, Nginx, Flask, OpenCV y Tesseract.
+El gateway HTTP dirige las solicitudes a cuatro servicios NestJS independientes de identidad, catálogo, comercio y administración. Cada servicio tiene su propia imagen, entrada y comprobación de salud. Comparten el esquema PostgreSQL con Prisma. Comercio conserva el límite transaccional de pagos, reservas, inventario y comprobantes. FuelFlow usa un gateway de kiosco por terminal que valida sesión, firma y CSRF. Cada frontend se sirve por Nginx y usa `/api/v1` en el mismo origen. OCR e impresión demo son servicios independientes.
 
-| Proceso / contenedor | Responsabilidad |
+| Componente | Código |
 | --- | --- |
-| `backend` | Gateway HTTP: rutas, correlación, timeouts y salud; sin reglas financieras |
-| `identity-service` | Registro/login JWT, recuperación, kiosco, perfiles, membresías, vehículos y OCR |
-| `catalog-service` | Combustibles, precios, estaciones, disponibilidad y beneficios |
-| `commerce-service` | Autorizaciones, pagos, reservas, transacciones, saldo, puntos, canjes, comprobantes, terminales y asistencia |
-| `administration-service` | Control, grants, consultas, incidencias, auditoría y gestión de inventario |
-| `plate-recognition` | OCR Python independiente con credencial interna y fallback manual |
-| `print-service` | Adaptador demo sin drivers ni impresión física |
-| `fuelflow-gateway` | Frontera de seguridad específica del kiosco, conservada |
+| Gateway y contrato de rutas | [Backend/gateway](Backend/gateway/routes.cjs) |
+| Servicios de dominio | [Backend/src/apps](Backend/src/apps) |
+| Esquema y migraciones | [Backend/prisma](Backend/prisma) |
+| OCR e impresión | [PlateRecognition](PlateRecognition), [PrintAgent](PrintAgent) |
+| Prime para Android | [Frontend_2_PrimaxPrime](Frontend_2_PrimaxPrime/README.md) |
 
-Los cuatro servicios NestJS tienen entradas distintas en `Backend/src/apps/` y
-contenedores e imágenes independientes, construidas con los cuatro targets de `Backend/Dockerfile`. El build comparte dependencias y compila los dominios secuencialmente. Cada imagen incorpora el artefacto de su propio dominio con sus módulos y guardas comunes.
-Gateway tiene una imagen ligera con solo su proxy. `Backend/src/main.ts` y
-`AppModule` se conservan para herramientas anteriores; Compose no los ejecuta
-como proceso de negocio. La imagen de inicialización puede compilar legacy para
-reutilizar el seed existente, pero ejecuta únicamente el job de preparación.
+Swagger local está disponible en `http://127.0.0.1:28200/docs/<dominio>/api/docs/` para `identity`, `catalog`, `commerce` y `administration`. Consulte el [diagrama de arquitectura](Docs/architecture/arquitectura.md).
 
-La separación es gradual: un esquema PostgreSQL compartido, consultas cruzadas y
-escrituras administrativas controladas por reglas existentes. Pagos, puntos,
-saldo, inventario reservado y comprobante permanecen en el límite transaccional
-comercial. No se afirma aislamiento total de datos ni diez servicios financieros
-independientes. Ver [arquitectura](Docs/architecture/arquitectura.md).
+## Datos, diagnóstico y pruebas
 
-## Estructura y API
+PostgreSQL, Redis, los trabajos de impresión y el bootstrap usan cuatro volúmenes del proyecto `primax-v2-final`. Detener el stack con `docker compose stop` y volver a iniciarlo conserva los datos. El guard verifica la propiedad de los volúmenes y el bootstrap valida los checksums de migraciones y conserva los datos iniciales. Mantenga los SQL ya aplicados y agregue una migración para futuros cambios de esquema.
 
-```text
-compose.yaml                 # despliegue local completo
-Backend/src/apps/            # identity, catalog, commerce, administration
-Backend/gateway/             # contrato de rutas y proxy
-Backend/src/                 # módulos de negocio conservados
-Backend/prisma/              # esquema, migraciones y seed
-Frontend_1_FuelFlow/          # terminal web + gateway firmado
-Frontend_2_PrimaxPrime/       # web + Android opcional
-Frontend_3_PrimaxControl/     # administración web
-PlateRecognition/            # OCR y fixtures
-PrintAgent/                  # agente Windows real + adaptador demo Docker
-Docs/architecture/           # diagnóstico, decisiones, despliegue y validación
-Specs/                       # requisitos y referencias históricas
-tools/                       # auditoría y pruebas transversales
-```
-
-Contratos públicos: [rutas del gateway](Backend/gateway/routes.cjs).
-Swagger por dominio, disponible en modo local:
-
-- http://127.0.0.1:28200/docs/identity/api/docs/
-- http://127.0.0.1:28200/docs/catalog/api/docs/
-- http://127.0.0.1:28200/docs/commerce/api/docs/
-- http://127.0.0.1:28200/docs/administration/api/docs/
-
-JSON: `/docs/<dominio>/api/docs-json`. Cada servicio valida JWT, sesiones, roles y
-permisos independientemente; el gateway no sustituye esas validaciones.
-
-## Persistencia y configuración
-
-Volúmenes `postgres_data`, `redis_data`, `print_data` y `bootstrap_state`, bajo el
-proyecto `primax-v2-final`. Se verifican propiedad y estado antes de usar
-datos. PostgreSQL usa el subdirectorio `pgdata`; el marcador de propiedad queda
-fuera de él. Migraciones con `prisma migrate deploy` y tres seeds originales
-solo en la inicialización propia. Reiniciar conserva datos y no repone stock,
-saldos ni contraseñas. No borrar volúmenes para resolver un error de arranque.
-
-Los volúmenes antiguos y los de la copia de exposición permanecen fuera de esta
-composición. No se importan ni migran automáticamente. Cambiar configuración de
-seed o modificar SQL ya aplicado en una instalación inicializada provoca un rechazo
-explícito para revisión, en lugar de modificarla silenciosamente.
-
-`.env.example` contiene overrides opcionales. Puertos: `FRONTEND1_PORT`,
-`FRONTEND1_T02_PORT`, `FRONTEND2_PORT`, `FRONTEND3_PORT`, `BACKEND_PORT`. Los servicios internos usan
-DNS Docker y puertos del contenedor; PostgreSQL, Redis, OCR y dominios no publican
-puertos. Se pueden cambiar las contraseñas demo antes del primer seed; una base
-existente no recibe contraseñas nuevas automáticamente.
-
-Reemplazar `JWT_SECRET`, `KIOSK_API_KEY`, `KIOSK_GATEWAY_SECRET`,
-`OCR_SERVICE_SECRET` y contraseñas de bases en cualquier instalación privada real.
-El demo escucha solo en loopback; no es una receta de producción. SMTP está
-deshabilitado y los adaptadores comerciales permanecen en el código. No hay
-dependencia obligatoria de Culqi, correo ni servicios de IA.
-
-La estación se resuelve por `PRIMAX-SUR`, preservando el UUID existente; se puede
-fijar `KIOSK_STATION_ID`. El kiosco admite localhost y 127.0.0.1 en su puerto.
-Para imprimir físicamente, configurar el agente Windows compatible y establecer
-`FUELFLOW_PRINT_DEMO=false`, reconstruyendo `frontend1`. El demo Linux no accede
-al USB de Windows.
-
-## Diagnóstico y parada
-
-```bash
+```sh
 docker compose ps -a
 docker compose logs --tail 100
-docker compose logs -f backend commerce-service
-docker compose restart postgres redis
-docker compose stop
-docker compose down
-```
-
-Los clientes conservan el UUID para recuperar/reintentar ante fallos. Los logs
-del gateway incluyen `X-Request-Id`, dominio, estado y duración, sin cuerpos ni
-credenciales. La salud agregada puede degradarse con otros dominios disponibles.
-
-## Pruebas
-
-Sin instalar Node en el anfitrión:
-
-```bash
 docker compose --profile test run --build --rm backend-tests npm test -- --silent
-docker compose --profile test run --rm backend-tests node --test gateway/routes.test.cjs
-docker compose --profile test run --rm backend-tests
-docker compose exec plate-recognition python -m unittest test_ocr test_v11
+docker compose exec -T plate-recognition python -m unittest test_ocr test_v11
 ```
 
-El perfil `test` ejecuta Jest de src por defecto y no crea bases adicionales.
-El runner histórico `scripts/test-compose.cjs`, que crea bases de prueba, no forma
-parte del arranque ni de la validación del Lote 4. La evidencia vigente está en
-[el informe del lote](Docs/astra/primax-lot4-compose-results.md).
-
-Con Node para desarrollo: `npm test` en cada frontend y PrintAgent; en Backend,
-`npm ci`, `npm run prisma:generate`, `npm run build`, `npm test`.
-Los scripts históricos de smoke escriben datos demo y conservan sus perfiles
-anteriores; no son pasos de instalación del original. El procedimiento vigente
-de arranque, pruebas y persistencia está en la guía del Lote 4 enlazada arriba.
-
-## Extensión y limitaciones
-
-Para añadir un dominio, crear `Backend/src/apps/<dominio>/main.ts` con
-`bootstrapDomain`, módulos, controladores/DTO y pruebas. Registrar contenedor,
-healthcheck, rutas ordenadas en `Backend/gateway/routes.cjs`, origen en el gateway
-y documentación. Definir primero propietario de datos y coordinación: una
-transacción SQL no se puede distribuir mediante HTTP sin compensación y estados.
-
-Límites actuales: esquema y guardas compartidos; núcleo comercial amplio; OCR
-orientado a placas demo; impresora y cámara físicas no verificadas; sin emisión
-fiscal ni cobros comerciales. Los tres diseños web se conservan. Las referencias
-de staging en Infrastructure requieren revisión antes de otro despliegue.
-El estado de publicación del repositorio independiente se registra en Docs/final/STATUS.md.
+Los puertos del perfil demo se publican solo en loopback. Los valores opcionales de `.env.example` permiten personalizar los puertos y las credenciales de una instalación nueva. Para un entorno público consulte los requisitos de [Vercel](Docs/final/vercel.md) y use credenciales privadas del entorno. El repositorio también incluye manifiestos de [Kubernetes](Infrastructure/kubernetes/README.md).
 
 ### Inspección local con DBeaver
 
@@ -238,34 +94,8 @@ Abra el esquema public y el diagrama de las tablas Station y Pump para ver la
 relación por stationId. Este usuario puede consultar las estaciones y surtidores
 de demostración. Las cuentas, pagos y credenciales quedan fuera de sus permisos.
 
-### Registro con identidad ficticia
+## Documentación del proyecto
 
-El candidato Compose comprueba la edad de quien se registra con DNI mediante un catálogo académico local. Los DNI sintéticos `00000001` y `00000002` corresponden a personas adultas. `00000003` tiene fecha de nacimiento ficticia 10 de marzo de 2020. Cada DNI admite una sola membresía. La comprobación usa la fecha de Lima y una edad mínima de 18 años. Se conserva el registro mediante pasaporte y el acceso a cuentas anteriores. La demostración funciona sin conexión a RENIEC.
-
-### Verificación opcional de una cuenta Prime
-
-En Prime abra **Membresía → Verificar mi cuenta**. El formulario permite solicitar y confirmar el código.
-
-Con el JWT de una cuenta Prime, solicite un desafío mediante POST a
-`/api/v1/auth/account-verification/request` con cuerpo JSON `{}`. En el modo local
-la respuesta indica `local-demo` e incluye un `demoCode` para el ejercicio.
-Confírmelo mediante POST a `/api/v1/auth/account-verification/confirm` con
-`challenge` y `code`. Consulte el resultado mediante GET a
-`/api/v1/auth/account-verification`. Use el encabezado Authorization Bearer
-en las tres solicitudes. El código vence en cinco minutos, admite cinco
-intentos y se consume una vez. Cada cuenta puede solicitar hasta tres códigos
-por hora con un minuto entre envíos.
-
-El adaptador opcional `google-sms` necesita un proyecto Identity Platform con
-autenticación telefónica habilitada, la clave de sitio web del reCAPTCHA del proyecto en `GOOGLE_RECAPTCHA_SITE_KEY`, una clave restringida para Identity Toolkit
-en `GOOGLE_IDENTITY_API_KEY`, salida HTTPS desde identity-service y un cliente
-web autorizado que obtenga el token reCAPTCHA. Ese cliente envía `phone` en
-formato E.164 y `captcha` al solicitar el desafío. Configure
-`ACCOUNT_VERIFICATION_PROVIDER=google-sms` en el servicio únicamente después de
-autorizar el proveedor y los costes. Google puede crear una identidad telefónica
-al confirmar. La aplicación descarta los tokens de Google y conserva la sesión
-Prime. La comprobación local acredita exclusivamente un ejercicio simulado. El SMS comprueba el acceso al número ingresado para ese desafío. La recuperación de contraseña Prime y la confirmación de correo de Control son flujos independientes que requieren SMTP. En el Compose académico SMTP está deshabilitado. El adaptador Google se prueba con respuestas simuladas; la entrega de SMS requiere una validación con un proyecto autorizado y salida HTTPS, fuera de las redes internas de la demostración.
-
-## Entrega académica
-
-La [instalación en Kubernetes](Infrastructure/kubernetes/README.md) usa los mismos servicios y conserva sus datos en PVC. La [guía Vercel](Docs/final/vercel.md) especifica los tres proyectos y el backend que necesitan. Consulte el [estado verificado](Docs/final/STATUS.md), el [procedimiento de publicación](Docs/final/publicacion.md) y las [guías reservadas al equipo](Docs/final/contribuciones.md).
+- [Documentación técnica](Docs/README.md)
+- [Pruebas automatizadas](Tests/README.md)
+- [Tres aportes independientes para el equipo](Docs/final/contribuciones.md)

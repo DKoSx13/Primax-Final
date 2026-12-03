@@ -1,4 +1,4 @@
-# Relaciones V11
+# Relaciones principales
 ```mermaid
 erDiagram
  User ||--|| Membership : owns
@@ -11,4 +11,4 @@ erDiagram
  Fuel ||--o{ FuelInventory : contains
  FuelAuthorization ||--o| Transaction : settles
 ```
-ERD completo heredado: ../docs/DATABASE-ERD.md. OnlineOrder agrega referencias SQL a User/Transaction/Payment.
+[Esquema Prisma completo](../Backend/prisma/schema.prisma).

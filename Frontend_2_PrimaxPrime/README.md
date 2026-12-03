@@ -1,10 +1,10 @@
-# Primax Prime V12.1
+# Primax Prime
 
-Aplicación de cliente web y Android vinculada al Backend V12.1. Membresía, saldo, recargas DEMO, vehículos, puntos e historial se consultan o mutan mediante API autenticada. La UI no altera el saldo financiero de forma local.
+Aplicación de cliente web y Android vinculada al gateway de Primax Final. Membresía, saldo, recargas DEMO, vehículos, puntos e historial se consultan o mutan mediante API autenticada. La UI no altera el saldo financiero de forma local.
 
 ## Web local
 
-Usa [README V12.1](../README.md) para levantar el Compose y sus rutas del mismo origen. Desarrollo aislado:
+Usa [instalación local](../README.md) para levantar el Compose y sus rutas del mismo origen. Desarrollo aislado:
 
 ```sh
 npm ci --no-audit --no-fund
@@ -23,4 +23,4 @@ El proyecto Capacitor existente puede sincronizarse con `PRIME_API_BASE_URL` apu
 
 ## Alcance académico
 
-Pagos y recargas son DEMO, sin proveedores financieros. Revisa la [preparación de staging](../docs/STAGING-READINESS.md) antes de definir dominios, CORS, variables o un alojamiento futuro.
+Pagos y recargas son DEMO, sin proveedores financieros. Revisa la [configuración de Vercel](../Docs/final/vercel.md) antes de definir dominios, CORS, variables o un alojamiento futuro.

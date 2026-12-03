@@ -1,4 +1,0 @@
-# Compatibility entrypoint for the isolated copy.
-name: primax-fuelflow-demo
-include:
-  - ../compose.yaml

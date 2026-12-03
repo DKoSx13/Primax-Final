@@ -11,7 +11,7 @@
 | `PrintAgent/` | Impresión local | Código y tests propios |
 | `Infrastructure/` | Referencias de Docker, Vercel, Render, Neon, Redis y despliegue | Compose y configuración ejecutable siguen en raíz o componente |
 | `Tests/` | Estrategia transversal | Tests ejecutables siguen en componentes; utilidades en `tools/` |
-| `Docs/` | Arquitectura, diagramas y despliegue | Referencia V12.1 en `Docs/V12.1-reference/` |
+| `Docs/` | Arquitectura, diagramas y despliegue | [Arquitectura actual](../Docs/architecture/arquitectura.md) |
 
 Flujo conceptual de Control: `mismo login → Backend identifica cuenta → rol/grants/alcance → UI adaptativa`. Backend valida además cada permiso y scope.
 

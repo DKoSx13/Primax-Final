@@ -1,10 +1,15 @@
-# Calidad y pruebas de Primax V2
+# Pruebas de Primax Final
 
-Las pruebas ejecutables permanecen junto a cada componente (`tests/`, `test/` y specs de Backend) porque usan imports y rutas relativas. No se mueven como parte de esta estrategia.
+Desde la raíz del repositorio, con los servicios de Compose activos:
 
-- [Inventario y estrategia de pruebas](../Docs/quality-test-inventory.md): suites, clasificación por alcance y ejemplos académicos.
-- [Convenciones de código](../Docs/code-conventions.md): estilo esperado y observaciones de naming para revisar en cambios futuros.
-- [Plan SonarQube](../Docs/sonarqube-plan.md): propuesta de análisis con Docker, exclusiones y flujo académico; aún no se instala ni ejecuta.
-- [Requisitos técnicos pendientes](../Docs/technical-readiness.md): requisitos para Backend/OCR, PostgreSQL actual y preparación del Repo 2.
+```sh
+docker compose --profile test run --build --rm backend-tests npm test -- --silent
+docker compose --profile test run --no-deps --rm backend-tests npm run lint
+docker compose --profile test run --no-deps --rm backend-tests node --test gateway/routes.test.cjs
+docker compose --profile test run --no-deps --rm backend-tests npm run test:e2e -- --runTestsByPath test/registration.e2e-spec.ts test/auth-recovery.e2e-spec.ts test/admin-mail.e2e-spec.ts
+docker compose exec -T plate-recognition python -m unittest test_ocr test_v11
+```
 
-No se afirma cobertura completa por el mero hecho de existir pruebas. Antes de crear el Repo 2 oficial se deben validar builds y suites por componente en un entorno preparado, revisar los hallazgos de calidad y resolver los pendientes documentados.
+Con Node 22, ejecute `npm test` en cada frontend y en `PrintAgent`. El recorrido `node tools/astra/lot4-compose-journey.cjs` crea una compra sintética en un stack de demostración por defecto y deja su evidencia en `.cache/`. Las pruebas de navegador y concurrencia de Astra usan un proyecto separado gestionado por `tools/astra/lab.cjs`.
+
+Los [workflows de CI](../.github/workflows) indican las comprobaciones automáticas por componente. La configuración de análisis está en [sonar-project.properties](../sonar-project.properties).

@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-  F[FuelFlow :26081] --> K[Gateway kiosco HMAC / CSRF]
-  P[Prime :26082] --> G[API Gateway :26000]
-  C[Control :26083] --> G
+  F[FuelFlow T01 :28281 / T02 :28284] --> K[Gateway kiosco HMAC / CSRF]
+  P[Prime :28282] --> G[API Gateway :28200]
+  C[Control :28283] --> G
   K --> G
   G --> I[Identity Service]
   G --> A[Administration Service]
