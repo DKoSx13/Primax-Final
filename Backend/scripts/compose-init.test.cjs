@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function guardFixture({ contents = {}, markers = {} } = {}) {
+const candidate = 'primax-v2-final';
+
+function guardFixture({ contents = {}, markers = {}, project = candidate } = {}) {
   const writes = [], ownership = [];
   const kind = p => p.replaceAll('\\', '/').split('/')[2];
   const fakeFs = {
@@ -17,12 +19,17 @@ function guardFixture({ contents = {}, markers = {} } = {}) {
   };
   return { writes, ownership, run: () => vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'compose-volume-guard.cjs'), 'utf8'), {
     require: name => name === 'node:fs' ? fakeFs : require(name),
-    process: { env: { COMPOSE_PROJECT_NAME: 'primax-astra-original' } }, console: { log() {} },
+      process: { env: { COMPOSE_PROJECT_NAME: project } }, console: { log() {} },
   }) };
 }
 test('claims four empty volumes before any application initialization', () => {
   const f = guardFixture(); f.run(); assert.equal(f.writes.length, 4); assert.equal(f.ownership.length, 2);
-  for (const [, payload] of f.writes) assert.equal(JSON.parse(payload).project, 'primax-astra-original');
+  for (const [, payload] of f.writes) assert.equal(JSON.parse(payload).project, candidate);
+});
+test('never claims volumes under the protected original project name', () => {
+  const f = guardFixture({ project: 'primax-astra-original' });
+  assert.throws(f.run, /Protected project name/);
+  assert.equal(f.writes.length, 0);
 });
 test('unknown nonempty PostgreSQL volume refuses all claims', () => {
   const f = guardFixture({ contents: { postgres: ['PG_VERSION'] } });
@@ -38,7 +45,7 @@ test('marker from a different project is never accepted', () => {
 });
 test('owned persistent volumes are checked without recreating markers', () => {
   const kinds = ['postgres', 'redis', 'print', 'bootstrap'];
-  const markers = Object.fromEntries(kinds.map(kind => [kind, { project: 'primax-astra-original', kind, purpose: 'primax-astra-original-synthetic-v1' }]));
+  const markers = Object.fromEntries(kinds.map(kind => [kind, { project: candidate, kind, purpose: 'primax-astra-original-synthetic-v1' }]));
   const f = guardFixture({ contents: Object.fromEntries(kinds.map(k => [k, ['existing-data']])), markers });
   f.run(); assert.equal(f.writes.length, 0);
 });
