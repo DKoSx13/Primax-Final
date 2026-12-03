@@ -1,5 +1,5 @@
 // Optional verification tool. Application startup itself needs only Docker Compose.
-// Uses only the final candidate; private tokens remain under .cache.
+// Uses a local Compose project from this checkout. Private tokens stay in .cache.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -9,13 +9,20 @@ const repo = path.resolve(__dirname, '../..');
 process.chdir(repo);
 const folder = '.cache/final-compose-journey', privateFile = folder + '/journey-private.json';
 const config = JSON.parse(execFileSync('docker', ['compose', 'config', '--format', 'json'], { encoding: 'utf8' }));
-assert.equal(config.name, 'primax-v2-final');
+assert.equal(config.name, process.env.COMPOSE_PROJECT_NAME || 'primax-v2-final');
+const env = config.services['identity-service'].environment;
+assert.equal(env.APP_MODE, 'local');
+assert.equal(env.PAYMENT_ENV, 'demo');
+const backend = execFileSync('docker', ['compose', 'ps', '-q', 'backend'], { encoding: 'utf8' }).trim();
+assert(backend, 'The local candidate must be running');
+const projectDir = execFileSync('docker', ['inspect', '--format',
+  '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}', backend], { encoding: 'utf8' }).trim();
+assert.equal(fs.realpathSync(projectDir), fs.realpathSync(repo), 'Candidate must belong to this checkout');
 for (const [service, target] of Object.entries({ backend: 3000, frontend1: 80, frontend2: 80, frontend3: 80, 'fuelflow-t02': 80 })) {
   const actual = execFileSync('docker', ['compose', 'port', service, String(target)], { encoding: 'utf8' }).trim();
   assert.equal(actual, '127.0.0.1:' + config.services[service].ports[0].published, 'Candidate binding required');
 }
 fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-const env = config.services['identity-service'].environment;
 const port = service => config.services[service].ports[0].published;
 const origin = service => 'http://127.0.0.1:' + port(service);
 const state = fs.existsSync(privateFile) ? JSON.parse(fs.readFileSync(privateFile)) : { operationId: randomUUID(), owner1: randomUUID(), owner2: randomUUID(), jars: {} };
