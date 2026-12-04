@@ -147,3 +147,13 @@ Aquí `--prod` asigna el dominio estable de cada proyecto **académico**. Si el 
 ## Verificación de esta preparación
 
 Se aplicaron las 38 migraciones en un PostgreSQL efímero local. El seed creó T01 y T02 con sus surtidores y rechazó una segunda ejecución sobre las tablas pobladas. Las 38 sumas de la imagen de bootstrap coinciden con las del repositorio. También se validaron el Compose aislado, la aceptación del entorno por la imagen existente de Identity, HTTPS de OCR, CORS del gateway, los cuatro builds de Vercel y 43 pruebas focalizadas. La comprobación con las cuentas y dominios reales corresponde al recorrido manual.
+
+## Rotación de las contraseñas académicas
+
+Con Node 22 y las dependencias de Backend instaladas, ejecuta desde la raíz:
+
+```sh
+node Backend/scripts/rotate-academic-passwords.cjs .env.academic-vm
+```
+
+La utilidad comprueba el destino Neon académico y la contraseña actual de cada cuenta. Actualiza juntas las de Control, encargado y Prime, e invalida sus sesiones previas. Escribe los nuevos valores únicamente en el archivo local con permisos `0600`. Vuelve a iniciar sesión en los navegadores y en el APK. Si se interrumpe durante la escritura, conserva el archivo privado `.rotation-pending` y comprueba qué contraseña acepta la API antes de moverlo a `.env.academic-vm`. El operador del kiosco usa su propio hash y se rota con el procedimiento del paso 2. El administrador global usa una cuenta independiente para las vistas de transacciones y auditoría.

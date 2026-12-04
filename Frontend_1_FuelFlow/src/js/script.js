@@ -1791,7 +1791,7 @@ function pintarInfoDespacho() {
 function simularDespacho() {
   if (!state.autorizacionId || state.estadoOperacion !== 'AUTORIZADO' || (state.modalidad === 'PREPAGO' && !state.pagoAutorizado)) return;
   progressInFlight = null;
-  lastProgressAt = -Infinity;
+  lastProgressAt = performance.now();
   // Reinicia contadores
   state.galones = 0; state.total = 0; state.ultimoAnuncioGalones = 0;
   state.ultimoAvanceEnviado = 0; state.detencionManual = false;
@@ -1963,7 +1963,7 @@ async function detenerDespacho(automatico = false) {
   try { await reportarAvance(true); } catch { return; }
   if (state.estadoOperacion === 'INTERVENTION_REQUIRED') return;
   marcarEstadoOperacion('FINALIZADO');
-  void mostrarResumen();
+  void mostrarResumen({ despachoConfirmado: true });
 }
 
 /**
@@ -2002,7 +2002,7 @@ function calcularTotales() {
   return { subtotal, descuento, total, aplica_descuento: descuento > 0 };
 }
 
-async function mostrarResumen() {
+async function mostrarResumen({ despachoConfirmado = false } = {}) {
   if (state.estadoOperacion === 'INTERVENTION_REQUIRED') return;
   if(submitting)return;
   submitting=true;
@@ -2022,7 +2022,11 @@ async function mostrarResumen() {
       transactionsService.prepare({plate:state.placa,stationId:catalog.station.id,fuelId:state.combustible.id,amount:total.toFixed(2),gallons:state.galones.toFixed(3),mode:state.modalidad,paymentMethod:state.modalidad==='POSTPAGO'?'SALDO_PRIME':state.metodoPago,receiptType:state.tipoComprobante,...(state.dni?{receiptDni:state.dni}:{}),...(state.ruc?{receiptRuc:state.ruc}:{}),...(state.razonSocial?{receiptBusinessName:state.razonSocial}:{}),...(state.codigoCliente?{membershipCode:state.codigoCliente}:{}),authorizationId:state.autorizacionId,unitPrice:state.combustible.precio.toFixed(2),outcome:state.motivoFin==='AUTO'?'AUTO':'MANUAL'},
         {dni:state.dni,ruc:state.ruc,razonSocial:state.razonSocial,combustible:state.combustible,modalidad:state.modalidad,placa:state.placa,total:state.total,galones:state.galones,montoPrepago:state.montoPrepago,montoPostpago:state.montoPostpago,tanqueLleno:state.tanqueLleno,tipoComprobante:state.tipoComprobante,metodoPago:state.modalidad==='POSTPAGO'?'SALDO_PRIME':state.metodoPago,esMiembro:state.esMiembro,codigoCliente:state.codigoCliente,autorizacionId:state.autorizacionId,motivoFin:state.motivoFin});
     }
-    await ensureTerminalOperation();
+    // El cierre normal viene del avance final ya validado. Commerce vuelve a
+    // verificar terminal, operación, autorización e importes al confirmar.
+    // Ante recuperación o reintento conserva la comprobación de atención.
+    const recorded = transactionsService.current()?.authorization?.authorization;
+    if (!despachoConfirmado || recorded?.id !== state.autorizacionId) await ensureTerminalOperation();
     backendResult=await transactionsService.submit();
     state.codigoCliente=backendResult.transaction.membership?.number||'';
     state.esMiembro=Boolean(state.codigoCliente);
