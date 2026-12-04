@@ -113,3 +113,39 @@ Control separa permisos y deshabilitación. La acción roja pide motivo, contras
 Se reconstruyeron Prime, Control e Identity manteniendo el override SMTP. El runtime confirmó 15 servicios saludables y dos jobs con código 0. Resend verificó TLS y autenticación desde Identity. La prueba de esta sesión no envió mensajes. El propietario ya había comprobado una recuperación real y la invalidación de la contraseña antigua.
 
 El análisis de `8cde8dc` terminó con Quality Gate ERROR, 45,5 % de cobertura nueva, 47,0 % de duplicación nueva y cero incidencias nuevas. El mayor bloque de duplicación está entre Backend y las copias de compatibilidad de Identity. Se corrigió el agrupamiento superlineal de litros en Control y se volvió a medir con cobertura ejecutada de Chromium y de los servicios independientes. La cobertura nueva llegó a 80,0 % en `88186d0`. Se corrigió la comparación que Sonar señaló en el formateador de litros. La evidencia del análisis definitivo se conserva en `.cache/cierre-visual/sonar-definitivo.json`. El escáner general emite un aviso para `PrintAgent/ThermalLayout.cs`, que requiere el escáner de .NET.
+
+## Cierre de SonarQube y candidato final del 4 de diciembre de 2026
+
+El candidato validado en `main` es `32bfb0fc8522158ff4dd94616e7232d6e8b34d93`. SonarQube muestra **Primax-Final** con la clave `primax-v2-local`, el mismo periodo `PREVIOUS_VERSION` y los cuatro análisis de entrada preservados. La API confirmó el análisis `17ef14ab-a834-486b-9ea8-587c413bb448`. Se evaluaron las tres condiciones con las reglas, umbrales y exclusiones existentes.
+
+| Métrica | Checkpoint `019bf2f` | Candidato |
+| --- | ---: | ---: |
+| Quality Gate | ERROR | **OK** |
+| Cobertura nueva | 80,0 % | **87,6 %** |
+| Duplicación nueva | 46,21027 % | **2,40964 %** |
+| Líneas nuevas duplicadas | 189 de 409 | **8 de 332** |
+| Incidencias nuevas | 0 | **0** |
+| Cobertura global | 57,9 % | 59,1 % |
+| Bugs, vulnerabilidades y code smells históricos | 32, 9 y 3 | 32, 8 y 3 |
+
+La API de CPD permitió identificar las líneas exactas. Backend e Identity comparten el transporte de recuperación, la validación de entorno, el DTO de perfil y el registro del limitador de solicitudes firmadas. Identity se compiló en un paquete de fuentes independiente, con lockfile, clientes Prisma y artefacto propios. La duplicación nueva restante está en los adaptadores de OCR, las validaciones de inicio de sesión y el manejo de recuperación. Sus variantes conservan los contratos actuales.
+
+Pasaron la compilación de Backend, la del dominio Identity y 654 pruebas unitarias de Backend en 65 suites. La exportación limpia de Identity compiló y pasó 61 pruebas en un directorio independiente. Con PostgreSQL de laboratorio pasaron 28 pruebas de autenticación, recuperación y correo administrativo, con transporte de prueba. Los informes LCOV proceden de esas ejecuciones. Para el código de frontend y de los demás componentes ajenos al cambio se usaron los informes instrumentados del checkpoint. La primera pasada del escáner se interrumpió por presión de memoria. La ejecución confirmada completó el análisis con las dependencias locales de Backend apartadas temporalmente y el mismo alcance de fuentes. El escáner general mantiene su aviso para el archivo C# de PrintAgent.
+
+Las respuestas de la API, los bloques CPD y los informes de ejecución se conservan en `.cache/cierre-sonar/`. Las evidencias de la revisión visual anterior siguen en `.cache/cierre-visual/`.
+
+### Validación en la VM
+
+- `docker compose up -d --wait` reconstruyó las imágenes del candidato en secuencia. El arranque base y el arranque con el override SMTP registraron 15 servicios saludables y los jobs `bootstrap` y `volume-guard` con código 0. El bootstrap verificó las 38 migraciones y 43 tablas. Se reutilizaron los cuatro volúmenes del candidato y los 17 contenedores del proyecto de feria conservaron sus identificadores.
+- FuelFlow T01 y T02 cargaron en Chromium y ambos gateways autenticaron al operador con sesión y CSRF. En Control, el administrador obtuvo la lista de cuentas y el encargado recibió HTTP 403 para esa misma ruta. La sesión del encargado conservó una sola estación y carecía del permiso de administración de cuentas.
+- Se reaplicó `compose.smtp.yaml` y se confirmó su configuración en Administration. Identity, con la imagen reconstruida, verificó TLS y autenticación ante Resend mediante `verify()`. La entrega real previa consta en la revisión del propietario. La comprobación actual midió la conexión y las suites de recuperación usaron transporte de prueba.
+- El auditor revisó 1391 archivos y Gitleaks examinó los dos commits de código de esta sesión. Ambos quedaron sin hallazgos. En los 27 commits de código pendientes respecto de `origin/main`, Gitleaks marcó una coincidencia genérica. Se recalculó y cotejó el SHA-256 de `password-reset.service.ts` registrado en el manifiesto de compatibilidad. `.env.smtp` está ignorado y conserva los metadatos registrados al inicio.
+
+Kustomize renderizó 15 Deployments, 15 Services, cuatro PVC, dos Jobs y dos NetworkPolicies. El clúster kind de laboratorio se detuvo temporalmente para liberar memoria y volvió a estado Ready. `kubectl apply --dry-run=client --validate=strict` validó los manifiestos del candidato en ese contexto. La comprobación de Kubernetes se limitó al render y a la validación en seco.
+
+### Revisión de vulnerabilidades históricas para publicación
+
+- **S5332, HTTP en pasarela y OCR.** La pasarela puede reenviar cabeceras de autenticación a destinos HTTP internos. El ingreso público requiere HTTPS y los servicios de dominio deben quedar en una red privada. Usar HTTPS también para cualquier salto que cruce esa red. La validación de producción exige HTTPS para OCR. El perfil académico admite el destino privado dedicado de Render. Mantener esa excepción dentro de la red privada y conservar la clave del servicio.
+- **S5332, PrintAgent.** El transporte del agente escucha en `127.0.0.1`. Conservar el enlace a loopback para la impresión local.
+- **S4502, OCR Flask.** El endpoint de reconocimiento exige `Authorization: Bearer` con un secreto de servicio, comparación en tiempo constante y Content-Type JSON. Mantener OCR privado y conservar esa autenticación al cambiar el ingreso.
+- **S2245, Prisma y persistencia de Identity.** Los dos usos de `Math.random()` aportan variación a la espera de reintentos transaccionales. Los códigos y tokens de recuperación se generan con `node:crypto`.
