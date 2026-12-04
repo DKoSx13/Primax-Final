@@ -31,7 +31,7 @@ export const terminalService={
   operation:operationId=>apiClient('/terminal/operations/'+encodeURIComponent(operationId)),
   recoveryState:operationId=>apiClient('/terminal/operations/'+encodeURIComponent(operationId)+'/recovery-state'),
   start:operationId=>apiClient('/terminal/operations',{method:'POST',body:{operationId}}),
-  close:operationId=>apiClient('/terminal/operations/'+encodeURIComponent(operationId)+'/close',{method:'POST',body:{}}),
+  close:(operationId, receiptChoice)=>apiClient('/terminal/operations/'+encodeURIComponent(operationId)+'/close',{method:'POST',body:receiptChoice ? {receiptChoice} : {}}),
 };
 
 /**

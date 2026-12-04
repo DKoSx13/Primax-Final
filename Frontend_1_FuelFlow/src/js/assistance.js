@@ -3,7 +3,7 @@ export const assistanceLabels = {
   PENDIENTE: 'Solicitud pendiente. Esperando a personal de la estación.',
   EN_ATENCION: 'El personal autorizado está atendiendo tu solicitud.',
   RESUELTA: '✅ Solicitud resuelta. El personal de la estación marcó tu solicitud como resuelta.',
-  ESCALADA: 'La solicitud fue escalada para su revisión.',
+  ESCALADA: 'Tu solicitud fue derivada a un supervisor.',
   CANCELADA_POR_CLIENTE: 'Solicitud cancelada por el cliente.',
 };
 

@@ -2154,8 +2154,17 @@ async function imprimirYFinalizar() {
     const receipt = thermalReceipt(backendResult.transaction, liveTerminal.pumpCode);
     const printJob = await printReceipt(receipt);
     receiptPrinting=false;
-    if(await finalizar()) {
-      actualizarEstado(printJob.simulation ? 'Simulación: comprobante guardado. No se imprimió papel.' : 'Trabajo de impresión aceptado. Salida física no confirmada.');
+    if(await finalizar({ stayOnSummary: true })) {
+      mostrarModal(
+        printJob.simulation ? 'Impresión simulada registrada' : 'Trabajo de impresión aceptado',
+        printJob.simulation
+          ? 'No se imprimió papel. Tu comprobante sigue disponible en formato digital.'
+          : 'La salida física aún no está confirmada.',
+        'ℹ️',
+        volverInicioSinOperacion,
+      );
+      $('modal-ok').textContent = 'Volver al inicio';
+      $('modal-ok').focus();
     }
   } catch(error) {
     $('print-error').textContent=error.message+' El ticket se conserva. Reintenta con Imprimir y finalizar o elige No imprimir y finalizar.';
@@ -2167,7 +2176,7 @@ async function imprimirYFinalizar() {
 }
 
 // Reinicia toda la aplicación al estado inicial
-async function finalizar() {
+async function finalizar({ receiptChoice, stayOnSummary = false } = {}) {
   if(receiptPrinting||receiptClosing)return false;
   receiptClosing=true;
   const buttons=['btn-comprobante','btn-finalizar'].map($);
@@ -2177,7 +2186,7 @@ async function finalizar() {
     try {
       const operationId=transactionsService.current()?.operationId;
       transactionsService.assertCanFinish(backendResult?.transaction?.id);
-      if(operationId)await terminalService.close(operationId);
+      if(operationId)await terminalService.close(operationId, receiptChoice);
       transactionsService.finish(backendResult?.transaction?.id);
       backendResult=null;
     } catch(error) {
@@ -2185,7 +2194,7 @@ async function finalizar() {
       $('print-error').classList.remove('hidden');
       return false;
     }
-    volverInicioSinOperacion();
+    if (!stayOnSummary) volverInicioSinOperacion();
     return true;
   } finally {
     receiptClosing=false;
@@ -2994,7 +3003,7 @@ function init() {
 
   // 7. Resumen
   $('btn-comprobante').addEventListener('click', () => void imprimirYFinalizar());
-  $('btn-finalizar').addEventListener('click', () => void finalizar());
+  $('btn-finalizar').addEventListener('click', () => void finalizar({ receiptChoice: 'SKIPPED' }));
 
   // 8. Admin
   $('btn-admin-open').addEventListener('click', abrirAdmin);

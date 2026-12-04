@@ -219,7 +219,7 @@ export class OperationsService {
     };
   }
 
-  async closeOperation(terminalId: string, operationId: string, actorUserId?: string) {
+  async closeOperation(terminalId: string, operationId: string, actorUserId?: string, receiptChoice?: 'SKIPPED') {
     return this.operationalAtomic(async (tx) => {
       const operation = await tx.terminalOperation.findUnique({
         where: { operationId },
@@ -323,6 +323,15 @@ export class OperationsService {
         throw new ConflictException(
           'Autorización liberada con transacción; requiere conciliación',
         );
+      let receiptId: string | undefined;
+      if (receiptChoice === 'SKIPPED') {
+        const receipt = transaction && await tx.receipt.findUnique({
+          where: { transactionId: transaction.id },
+          select: { id: true },
+        });
+        if (!receipt) throw new ConflictException('No hay un comprobante emitido para esta operación');
+        receiptId = receipt.id;
+      }
       const updated = await tx.terminalOperation.update({
         where: { id: operation.id },
         data: {
@@ -348,6 +357,7 @@ export class OperationsService {
         operation.id,
         null,
         actorUserId ? 'USER' : 'TERMINAL',
+        receiptId ? { receiptChoice, receiptId } : undefined,
       );
       return updated;
     });

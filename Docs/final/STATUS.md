@@ -67,3 +67,7 @@ La pasada final de SonarQube completó el informe sobre cd11c9f con salida 0 y Q
 ## Publicación independiente
 
 Snapshot del candidato 7153606ae80c40950e462d91df407699df2c137f. Se excluyeron directorios de evidencias históricas.
+
+## Cierre académico del 3 de diciembre
+
+Se retomó `main` en `9dbec52`, nueve commits por delante de la referencia local de GitHub `3180118`, con el respaldo previo en `~/primax-backups/cierre-20261203-135209`. FuelFlow y Control pasan 195/195 y 38/38 pruebas unitarias. Se incorporó el cierre con elección explícita `SKIPPED`, el conteo por estación y permiso en Control, la confirmación de impresión simulada y el mensaje de derivación al supervisor. Queda por comprobar el recorrido en los contenedores actualizados.

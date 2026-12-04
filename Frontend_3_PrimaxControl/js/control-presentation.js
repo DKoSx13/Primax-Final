@@ -16,5 +16,5 @@ export function fuelSummaryMarkup(data, { esc, fmt, statusLabel }) {
 }
 export function ecoDigitalMetricMarkup(count) {
   if (!Number.isSafeInteger(count) || count < 0) return '';
-  return `<article class="metric"><span>Comprobantes digitales</span><strong>${count}</strong><small>Emitidos hoy en las estaciones visibles (hora de Lima). No mide impresiones evitadas.</small></article>`;
+  return `<article class="metric metric-eco"><span>Impacto ambiental</span><strong>${new Intl.NumberFormat("es-PE").format(count)}</strong><small>Comprobantes sin impresión</small></article>`;
 }

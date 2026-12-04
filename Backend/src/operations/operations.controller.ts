@@ -14,6 +14,7 @@ import {
   Header,
 } from '@nestjs/common';
 import {
+  IsIn,
   IsString,
   IsUUID,
   Matches,
@@ -34,6 +35,9 @@ class OperationDto {
 }
 class TerminalClaimDto {
   @IsOptional() @IsUUID('4') operationId?: string;
+}
+class CloseOperationDto {
+  @IsOptional() @IsIn(['SKIPPED']) receiptChoice?: 'SKIPPED';
 }
 class ResolutionDto {
   @IsString() @MinLength(3) @MaxLength(200) reason: string;
@@ -110,11 +114,14 @@ export class TerminalController {
     @CurrentActor() actor: Actor,
     @Req() req: Request,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto?: CloseOperationDto,
   ) {
     if (actor.kind === 'terminal' && actor.recoveredOperationId && actor.recoveredOperationId !== id)
       throw new ForbiddenException('Credencial limitada a otra operación');
     await this.kiosk.assertTerminalOwner(terminalId(actor), req.header('x-terminal-owner') || '');
-    const result = await this.service.closeOperation(terminalId(actor), id);
+    const result = dto?.receiptChoice === 'SKIPPED'
+      ? await this.service.closeOperation(terminalId(actor), id, undefined, dto.receiptChoice)
+      : await this.service.closeOperation(terminalId(actor), id);
     if (actor.kind === 'terminal' && actor.recoveredOperationId === id && result.closedAt)
       await this.kiosk.releaseClosedRecovery(actor.terminalId, id, req.header('x-terminal-owner') || '');
     return result;

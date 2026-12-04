@@ -6,18 +6,19 @@ import vm from 'node:vm';
 // Exercise the shipped finalization function against the actual HTML's IDs.
 const source=readFileSync(new URL('../src/js/script.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
-const start=source.indexOf('async function finalizar()');
+const start=source.indexOf('async function finalizar(');
 const end=source.indexOf('/* ===',start);
 const code=source.slice(start,end);
 function fixture(fail=false){
   const events=[];
-  const elements=new Map([...html.matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,{classList:{add(){},remove(){}},value:'',checked:true,textContent:''}]));
+  const elements=new Map([...html.matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,{classList:{add(){},remove(){}},value:'',checked:true,focus(){},textContent:''}]));
   const context={
     confirmedTerminal:{code:'T01'},receiptPrinting:false,receiptClosing:false,backendResult:{transaction:{id:'tx'}},state:{},
     $:id=>elements.get(id),document:{querySelectorAll:()=>[]},clearInterval(){},
     transactionsService:{current:()=>({operationId:'operation'}),assertCanFinish:id=>assert.equal(id,'tx'),finish:id=>events.push('finish:'+id)},
     terminalService:{me:async()=>({code:'T01',pumpCode:'01'}),close:async id=>{events.push('close:'+id);if(fail)throw Error('Backend unavailable');}},
     plateCheckOperation:null,limpiarEstadoOperacion(){},detenerProgresoAyuda(){},limpiarAuto(){},limpiarPostpago(){},actualizarMontoDisplay(){},
+    mostrarModal:(title,message,_icon,callback)=>{context.modal={title,message,callback};},
     mostrarPantalla:id=>events.push('screen:'+id),hablar(){},t:key=>key,actualizarEstado(){},
   };
   vm.createContext(context);vm.runInContext(code,context);
@@ -37,10 +38,11 @@ test('failed backend closure preserves the receipt and does not clear the operat
 test('concurrent no-print taps close once and never invoke a printer',async()=>{
   const f=fixture();let release;
   f.context.printReceipt=()=>assert.fail('no-print must not print');
-  f.context.terminalService.close=async id=>{
+  f.context.terminalService.close=async (id, choice)=>{
+    assert.equal(choice,'SKIPPED');
     f.events.push('close:'+id);await new Promise(resolve=>{release=resolve;});
   };
-  const first=f.context.finalizar();
+  const first=f.context.finalizar({receiptChoice:'SKIPPED'});
   assert.equal(f.elements.get('btn-comprobante').disabled,true);
   assert.equal(await f.context.finalizar(),false);
   release();assert.equal(await first,true);
@@ -57,9 +59,13 @@ function printingFixture(){
   f.context.printReceipt=async receipt=>{f.events.push('print:'+receipt.number);return {simulation:true};};
   return f;
 }
-test('printing uses the confirmed receipt before closing',async()=>{
+test('printing records the confirmed receipt and waits for the customer before returning',async()=>{
   const f=printingFixture();await f.context.imprimirYFinalizar();
-  assert.deepEqual(f.events,['print:EB01-0007','close:operation','finish:tx','screen:pantalla-inicio']);
+  assert.deepEqual(f.events,['print:EB01-0007','close:operation','finish:tx']);
+  assert.equal(f.context.modal.title,'Impresión simulada registrada');
+  assert.match(f.context.modal.message,/No se imprimió papel/);
+  f.context.modal.callback();
+  assert.equal(f.events.at(-1),'screen:pantalla-inicio');
 });
 test('print failure preserves the operation and allows finishing without printing',async()=>{
   const f=printingFixture();f.context.printReceipt=async()=>{throw Error('Printer offline');};
@@ -70,13 +76,12 @@ test('print failure preserves the operation and allows finishing without printin
   assert.deepEqual(f.events,['close:operation','finish:tx','screen:pantalla-inicio']);
 });
 test('a failed close after printing never displays a success message',async()=>{
-  const f=printingFixture();const statuses=[];
-  f.context.actualizarEstado=status=>statuses.push(status);
+  const f=printingFixture();
   f.context.terminalService.close=async()=>{throw Error('Close unavailable');};
   await f.context.imprimirYFinalizar();
   assert.equal(f.context.backendResult.transaction.id,'tx');
   assert.equal(f.elements.get('print-error').textContent,'Close unavailable');
-  assert.deepEqual(statuses,[]);
+  assert.equal(f.context.modal,undefined);
 });
 
 for (const terminal of [{code:'T02',pumpCode:'02'}, {code:'T01',pumpCode:''}]) {
@@ -105,5 +110,5 @@ test('T02 prints using the pump confirmed by the backend',async()=>{
   f.context.terminalService.me=async()=>({code:'T02',pumpCode:'02'});
   f.context.thermalReceipt=(tx,pump)=>{assert.equal(pump,'02');return tx.receipt;};
   await f.context.imprimirYFinalizar();
-  assert.deepEqual(f.events,['print:EB01-0007','close:operation','finish:tx','screen:pantalla-inicio']);
+  assert.deepEqual(f.events,['print:EB01-0007','close:operation','finish:tx']);
 });

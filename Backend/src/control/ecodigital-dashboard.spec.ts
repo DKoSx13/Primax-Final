@@ -12,6 +12,7 @@ const actor: Extract<Actor, { kind: 'control' }> = {
 
 function fixture() {
   const count = jest.fn().mockResolvedValue(3);
+  const auditCount = jest.fn().mockResolvedValue(2);
   const db = {
     station: { findMany: jest.fn().mockResolvedValue([]) },
     transaction: { count: jest.fn().mockResolvedValue(0) },
@@ -20,8 +21,9 @@ function fixture() {
     operationalIncident: { count: jest.fn().mockResolvedValue(0) },
     fuelInventory: { findMany: jest.fn().mockResolvedValue([]) },
     receipt: { count },
+    operationalAuditEvent: { count: auditCount },
   } as unknown as PrismaService;
-  return { service: new ControlService(db, {} as never, {} as never, {} as never), count };
+  return { service: new ControlService(db, {} as never, {} as never, {} as never), count, auditCount };
 }
 
 describe('EcoDigital dashboard aggregate', () => {
@@ -33,6 +35,17 @@ describe('EcoDigital dashboard aggregate', () => {
     expect(count).toHaveBeenCalledWith({ where: {
       issuedAt: { gte: expect.any(Date) },
       transaction: { stationId: { in: [stationA] } },
+    } });
+  });
+
+  it('counts explicit receipt choices only, scoped to the station', async () => {
+    const { service, auditCount } = fixture();
+    expect((await service.dashboard(actor, stationA)).receiptsWithoutPrint).toBe(2);
+    expect(auditCount).toHaveBeenCalledWith({ where: {
+      stationId: { in: [stationA] },
+      action: 'OPERATION_CLOSED',
+      outcome: 'SUCCESS',
+      details: { path: ['receiptChoice'], equals: 'SKIPPED' },
     } });
   });
 
@@ -48,10 +61,12 @@ describe('EcoDigital dashboard aggregate', () => {
   });
 
   it('hides the count without receipt permission and rejects other stations', async () => {
-    const { service, count } = fixture();
+    const { service, count, auditCount } = fixture();
     const withoutReceipt = { ...actor, permissions: ['ADMIN_DASHBOARD_VIEW'] };
     expect((await service.dashboard(withoutReceipt, stationA)).receiptsAvailableToday).toBeNull();
     expect(count).not.toHaveBeenCalled();
+    expect((await service.dashboard(withoutReceipt, stationA)).receiptsWithoutPrint).toBeNull();
+    expect(auditCount).not.toHaveBeenCalled();
     await expect(service.dashboard(actor, stationB)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

@@ -546,6 +546,7 @@ export class ControlService {
       activeMemberships,
       capturedRevenue,
       receiptsAvailableToday,
+      receiptsWithoutPrint,
     ] = await Promise.all([
       this.db.station.findMany({
         where: { active: true, ...(ids ? { id: { in: ids } } : {}) },
@@ -627,6 +628,16 @@ export class ControlService {
             },
           })
         : Promise.resolve(null),
+      actor.permissions.includes('ADMIN_RECEIPT_VIEW')
+        ? this.db.operationalAuditEvent.count({
+            where: {
+              ...where,
+              action: 'OPERATION_CLOSED',
+              outcome: 'SUCCESS',
+              details: { path: ['receiptChoice'], equals: 'SKIPPED' },
+            },
+          })
+        : Promise.resolve(null),
     ]);
     const inventoryRows = inventory.map((row) => ({
       ...row,
@@ -645,6 +656,7 @@ export class ControlService {
       activeMemberships,
       capturedRevenueToday: capturedRevenue?._sum.amount?.toFixed(2) ?? null,
       receiptsAvailableToday,
+      receiptsWithoutPrint,
       inventory: inventoryRows,
       reviewPairs: inventoryRows.filter((row) => row.activation?.status === 'REVIEW').length,
     };
