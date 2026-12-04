@@ -28,7 +28,7 @@ describe('SMTP configuration and local credential boundary', () => {
       }),
     );
     expect(
-      await delivery.send('person@example.test', '12345678', new Date(0)),
+      await delivery.send('person@example.test', '12345678', new Date('2026-12-04T06:05:32Z')),
     ).toBeUndefined();
     expect(createTransport).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -42,9 +42,17 @@ describe('SMTP configuration and local credential boundary', () => {
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'person@example.test',
-        text: expect.stringContaining('12345678'),
+        text: expect.stringContaining('Tu código de recuperación es 12345678.'),
+        html: expect.stringMatching(/text-align:center;[^>]*>12345678</),
       }),
     );
+    const { text, html } = sendMail.mock.calls[0][0];
+    for (const content of [text, html]) {
+      expect(content).toContain('4 de diciembre de 2026');
+      expect(content).toContain('01:05:32 (hora de Lima)');
+      expect(content).toContain('Si no solicitaste este cambio, ignora este correo.');
+      expect(content).not.toContain('2026-12-04T06:05:32Z');
+    }
   });
   it.each(['SMTP_HOST', 'SMTP_FROM'])('SMTP rejects missing %s', (key) => {
     const env: Record<string, unknown> = {

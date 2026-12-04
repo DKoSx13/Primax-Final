@@ -3,6 +3,11 @@
 /* Small brand accent for pending balance; the content surface stays white. */
 .pending-balance{border-color:var(--orange-border);box-shadow:inset 3px 0 var(--orange)}
 
+.recovery-complete{text-align:center}
+.recovery-check{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border-radius:50%;background:#e7f4ee;color:#17634b}
+.recovery-check svg{width:30px;height:30px}
+.recovery-complete .primary{margin-top:22px}
+
 /* V10: existing accessible Primax orange; Android inset remains on #navigation. */
 :root{--nav-background:var(--orange-strong);--nav-active:#fff;--nav-inactive:#fff4eb}
 #navigation{background:var(--nav-background);border-top-color:var(--orange)}

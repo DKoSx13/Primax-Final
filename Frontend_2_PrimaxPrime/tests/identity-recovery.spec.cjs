@@ -23,7 +23,8 @@ test('recovery handles invalid code and keeps reset credentials out of storage a
  await page.route('**/api/v1/auth/reset-password',async route=>{expect(route.request().postDataJSON()).toEqual({resetToken:token,password:'ReplacementPassword456!'});await route.fulfill({json:{message:'Contraseña actualizada.'}});});
  await page.goto('/');await page.getByRole('link',{name:'¿Olvidaste tu contraseña?'}).click();await page.getByLabel('Correo',{exact:true}).fill('foreign@example.test');await page.getByRole('button',{name:'Solicitar código'}).click();await expect(page.locator('#main').getByRole('status')).toHaveText('Si la cuenta existe, recibe instrucciones.');
  await page.getByLabel('Código de recuperación').fill('12345678');await page.getByRole('button',{name:'Verificar código'}).click();await expect(page.getByRole('alert')).toContainText('inválido');await page.getByRole('button',{name:'Verificar código'}).click();
- await page.getByLabel('Nueva contraseña').fill('ReplacementPassword456!');await page.getByRole('button',{name:'Guardar contraseña'}).click();await expect(page.locator('#main').getByRole('status')).toHaveText('Contraseña actualizada.');
+ await page.getByLabel('Nueva contraseña').fill('ReplacementPassword456!');await page.getByRole('button',{name:'Guardar contraseña'}).click();await expect(page.locator('#main').getByRole('status')).toHaveText('¡Contraseña actualizada correctamente!');
+ await expect(page.locator('.recovery-check svg')).toBeVisible();
  const saved=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,location.href]));expect(saved).not.toContain(token);expect(saved).not.toContain('ReplacementPassword456!');expect(saved).not.toContain('12345678');
- await page.getByRole('link',{name:'Volver a iniciar sesión'}).click();await expect(page.locator('#login-form')).toBeVisible();
+ await page.getByRole('link',{name:'Iniciar sesión',exact:true}).click();await expect(page.locator('#login-form')).toBeVisible();
 });
