@@ -25,14 +25,14 @@ test('never replaces a pending QR order when another attention is observed',()=>
   assert.throws(()=>transactions.resumeEmptyOperation(id),/conciliación/);
   assert.equal(transactions.current().snapshot.onlineOrderId,id);
 });
-test('blocks an active financial attention without a saved QR order even when its UUID matches',async()=>{
+test('directs a blocked attention to review without assuming a payment or attempting another one',async()=>{
   const terminal={me:async()=>({activeOperationId:id,emptyAttention:false,canStart:false}),operation:async()=>assert.fail('must not reuse financial attention')};
   const transactions={begin:()=>({operationId:id}),current:()=>({operationId:id})};
-  await assert.rejects(ensureTerminalOperation({terminal,transactions}),/Backend conserva un pago/);
+  await assert.rejects(ensureTerminalOperation({terminal,transactions}),/Esta atención requiere revisión.*incidencias.*antes de intentar otro pago/);
 });
 test('financial backend attention without its local recovery snapshot requires assistance',async()=>{
   const terminal={me:async()=>({activeOperationId:id,emptyAttention:false,canStart:false}),start:async()=>assert.fail('must not open another sale')};
-  await assert.rejects(ensureTerminalOperation({terminal,transactions:{begin:()=>({operationId:'other'})}}),/financiera pendiente/);
+  await assert.rejects(ensureTerminalOperation({terminal,transactions:{begin:()=>({operationId:'other'})}}),/otra atención pendiente de revisión/);
 });
 test('starts with the persisted operationId and recovers it after refresh', async () => {
   const calls = [];
