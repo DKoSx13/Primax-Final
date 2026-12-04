@@ -6,6 +6,11 @@ export function formatLiters(value) {
   const raw = String(value);
   const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(raw);
   if (!match) return raw;
-  const grouped = match[2].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return match[1] + grouped + (match[3] === undefined ? '' : ',' + match[3]);
+  const [, sign, digits, fraction] = match;
+  const firstGroup = digits.length % 3 || 3;
+  const groups = [digits.slice(0, firstGroup)];
+  for (let index = firstGroup; index < digits.length; index += 3) {
+    groups.push(digits.slice(index, index + 3));
+  }
+  return sign + groups.join(' ') + (fraction === undefined ? '' : ',' + fraction);
 }

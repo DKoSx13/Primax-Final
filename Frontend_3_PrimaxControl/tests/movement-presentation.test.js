@@ -8,5 +8,7 @@ test('all persisted inventory movement kinds have Spanish labels',()=>{
 test('exact decimal display keeps sign and fractional precision',()=>{
  assert.equal(formatLiters('-12345.000001'),'-12 345,000001');
  assert.equal(formatLiters('+1.234500'),'+1,234500');
+ assert.equal(formatLiters('123456789.000002'),'123 456 789,000002');
+ assert.equal(formatLiters('000000'),'000 000');
  assert.equal(formatLiters(null),'—');
 });

@@ -54,6 +54,48 @@ test("AuthCore configuration, login and Redis lifecycle snapshots remain byte-id
   }
 });
 
+test("standalone recovery uses authenticated TLS and renders both mail formats", async (t) => {
+  const nodemailer = require("nodemailer");
+  const { RecoveryDelivery } = require("../dist/compatibility/auth/recovery-delivery");
+  const messages = [];
+  let verified = false;
+  t.mock.method(nodemailer, "createTransport", (options) => {
+    assert.equal(options.secure, false);
+    assert.equal(options.requireTLS, true);
+    assert.deepEqual(options.auth, { user: "fixture", pass: "fixture-only" });
+    return {
+      verify: async () => { verified = true; },
+      sendMail: async (message) => { messages.push(message); },
+    };
+  });
+  const delivery = new RecoveryDelivery(new ConfigService({
+    PASSWORD_RESET_DELIVERY: "smtp", SMTP_HOST: "smtp.example.test", SMTP_PORT: "587",
+    SMTP_USER: "fixture", SMTP_PASSWORD: "fixture-only", SMTP_FROM: "prime@example.test",
+  }));
+  await delivery.verify();
+  assert.equal(verified, true);
+  assert.equal(messages.length, 0);
+  await delivery.send("client@example.test", "12345678", new Date("2026-12-04T06:05:32Z"));
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].html, /text-align:center;[^>]*>12345678</);
+  assert.match(messages[0].text, /12345678[\s\S]*01:05:32 \(hora de Lima\)/);
+});
+
+test("standalone public OCR rejects plaintext and credentials embedded in its origin", () => {
+  const { validateEnvironment } = require("../dist/compatibility/config/environment");
+  const config = {
+    APP_MODE: "production", DATABASE_URL: "postgresql://fixture:synthetic@db.example.test/db?sslmode=require",
+    JWT_SECRET: "j".repeat(48), KIOSK_API_KEY: "k".repeat(48), PAYMENT_ENV: "production",
+    CULQI_SECRET_KEY: "sk_live_fixture", PAYMENT_WEBHOOK_SECRET: "w".repeat(48),
+    PASSWORD_RESET_DELIVERY: "smtp", SMTP_HOST: "smtp.example.test", SMTP_FROM: "prime@example.test",
+    CORS_ORIGINS: "https://prime.example.test", OCR_SERVICE_SECRET: "o".repeat(48),
+    PLATE_RECOGNITION_URL: "https://ocr.example.test",
+  };
+  assert.equal(validateEnvironment(config).PLATE_RECOGNITION_URL, config.PLATE_RECOGNITION_URL);
+  assert.throws(() => validateEnvironment({ ...config, PLATE_RECOGNITION_URL: "http://ocr.example.test" }), /requires HTTPS/);
+  assert.throws(() => validateEnvironment({ ...config, PLATE_RECOGNITION_URL: "https://name:fixture@ocr.example.test" }), /cannot include credentials/);
+});
+
 test("identity Prisma projection excludes financial models and preserves scalar storage types", () => {
   const { Prisma } = require("../generated/identity");
   const models = Prisma.dmmf.datamodel.models;
