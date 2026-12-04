@@ -1,8 +1,9 @@
+import { ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { hashSync } from 'bcryptjs';
 import { Request } from 'express';
-import { KioskService } from './kiosk.service';
+import { KioskService, kioskThrottlerOptions } from './kiosk.service';
 import { KioskStore } from './redis-store';
 import { PrismaService } from '../prisma/prisma.service';
 import { kioskRoute } from './policy';
@@ -113,9 +114,22 @@ describe('operator security across independent function instances', () => {
   it('exempts only requests with a current verified gateway signature', () => {
     const { a } = fixture();
     const path = '/api/v1/kiosk/session';
-    expect(a.isSignedGatewayRequest(request(path))).toBe(true);
+    const [policy] = kioskThrottlerOptions.useFactory(a) as {
+      ttl: number;
+      limit: number;
+      skipIf(context: ExecutionContext): boolean;
+    }[];
+    const skip = (req: Request) => policy.skipIf({
+      switchToHttp: () => ({ getRequest: () => req }),
+    } as ExecutionContext);
+    expect(policy).toMatchObject({ ttl: 60_000, limit: 120 });
+    expect(skip(request(path))).toBe(true);
     const expired = String(Date.now() - 60000);
-    expect(a.isSignedGatewayRequest(request(path, 'GET', null, '', '', expired))).toBe(false);
+    expect(skip(request(path, 'GET', null, '', '', expired))).toBe(false);
+    expect(skip({ header: () => undefined } as unknown as Request)).toBe(false);
+    const failure = new Error('unexpected');
+    jest.spyOn(a, 'verifyGateway').mockImplementation(() => { throw failure; });
+    expect(() => skip(request(path))).toThrow(failure);
   });
 
   it.each(['cancel', 'demo-confirm', 'progress', 'release', 'intervention'])('binds ordinary %s to its operation before dispatch', async action => {

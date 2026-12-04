@@ -7,6 +7,7 @@ const os = require("node:os");
 const crypto = require("node:crypto");
 const { createRequire } = require("node:module");
 const root = path.resolve(__dirname, "../..");
+const { copySharedSources, sharedFiles } = require("../../services/identity/scripts/shared-sources.cjs");
 const secureTransport = process.argv.includes("--service-tls");
 const controlRemote =
   secureTransport || process.argv.includes("--control-remote");
@@ -637,13 +638,19 @@ async function run() {
           treeDigest(path.join(root, "services/identity", directory)),
           "Reused build input changed: " + directory,
         );
-      for (const file of ["package.json", "package-lock.json", "tsconfig.json"])
+      for (const file of ["package.json", "package-lock.json", "tsconfig.json", "tsconfig.build.json"])
         assert.ok(
           fs
             .readFileSync(path.join(runtimeRoot, file))
             .equals(
               fs.readFileSync(path.join(root, "services/identity", file)),
             ),
+        );
+      for (const file of sharedFiles)
+        assert.deepEqual(
+          fs.readFileSync(path.join(runtimeRoot, "shared-source", file)),
+          fs.readFileSync(path.join(root, "Backend/src", file)),
+          "Reused shared source changed: " + file,
         );
       assert.ok(!fs.existsSync(path.join(runtimeRoot, ".env")));
       assert.ok(
@@ -662,12 +669,15 @@ async function run() {
         "src",
         "prisma",
         "tsconfig.json",
+        "tsconfig.build.json",
+        "scripts",
       ])
         fs.cpSync(
           path.join(root, "services/identity", file),
           path.join(runtimeRoot, file),
           { recursive: true, verbatimSymlinks: true },
         );
+      copySharedSources(path.join(runtimeRoot, "shared-source"));
       for (const binary of ["prisma", "tsc"]) {
         assert.ok(
           fs

@@ -64,11 +64,24 @@ y escrituras de BusinessAlert; su API es cerrada, sin SQL ni métodos Prisma rem
 
 ## Fuentes de compatibilidad y límites
 
-`src/compatibility` es una extracción materializada con imports locales. El
-manifiesto registra hashes de las fuentes de origen. AuthCoreModule, AuthService
-y KioskStore conservan sus bytes, verificados por prueba. Actualización deliberada:
-`npm run refresh:compatibility` requiere el repositorio origen; **build/start/test
-no ejecutan esa operación ni necesitan el repositorio**.
+El manifiesto registra hashes de la extracción de compatibilidad. AuthCoreModule,
+AuthService y KioskStore conservan sus bytes, verificados por prueba. El
+transporte de recuperación, la validación de entorno, el DTO de perfil y la
+política de solicitudes firmadas del kiosco se compilan desde sus fuentes
+canónicas en `Backend/src`. El build de Identity utiliza sus propias dependencias
+y clientes Prisma. `npm run refresh:compatibility` sigue siendo una operación de
+mantenimiento separada.
+
+Para compilar o ejecutar Identity fuera del repositorio, prepara un paquete de
+fuentes en un directorio nuevo. El paquete incluye las fuentes compartidas y el
+lockfile de Identity.
+
+```sh
+node services/identity/scripts/shared-sources.cjs /ruta/nueva/primax-identity
+cd /ruta/nueva/primax-identity
+npm ci
+npm test
+```
 
 Persisten el esquema operativo completo para kiosk, columnas/FK compartidas,
 helpers de atención vacía y el host financiero/Alerts legado. No se certifica

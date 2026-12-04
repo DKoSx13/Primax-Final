@@ -2,6 +2,7 @@
 const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
+const { sharedFiles } = require("./shared-sources.cjs");
 const project = path.resolve(__dirname, ".."),
   backend = path.resolve(project, "../../Backend/src");
 const map = {
@@ -36,6 +37,7 @@ while (queue.length) {
   seen.add(file);
   const source = fs.readFileSync(path.join(backend, file), "utf8");
   manifest[file] = crypto.createHash("sha256").update(source).digest("hex");
+  if (sharedFiles.includes(file)) continue;
   const dest = path.join(project, "src/compatibility", file);
   const code = source.replace(
     /(from\s+['"])(\.[^'"]+)(['"])/g,

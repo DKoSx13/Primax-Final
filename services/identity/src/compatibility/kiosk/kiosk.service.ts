@@ -8,7 +8,7 @@ import {
   HttpException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ThrottlerModuleOptions } from '@nestjs/throttler';
+import { signedGatewayRequest, signedGatewayThrottler } from './signed-gateway';
 import {
   createHash,
   createHmac,
@@ -93,16 +93,7 @@ export class KioskService {
     if (!equal(expected, signature)) throw new UnauthorizedException();
   }
   isSignedGatewayRequest(req: Request): boolean {
-    if (!req.header('x-kiosk-signature') || !this.config.get('KIOSK_GATEWAY_SECRET'))
-      return false;
-    try {
-      this.verifyGateway(req);
-      return true;
-    } catch (error) {
-      if (error instanceof UnauthorizedException || error instanceof ForbiddenException)
-        return false;
-      throw error;
-    }
+    return signedGatewayRequest(req, this.config, () => this.verifyGateway(req));
   }
   async limitTechnical(req: Request) {
     const identity =
@@ -684,12 +675,7 @@ export class KioskService {
   }
 }
 
-// Signed traffic retains its per-terminal Redis limits after HMAC verification.
 export const kioskThrottlerOptions = {
   inject: [KioskService],
-  useFactory: (kiosk: KioskService): ThrottlerModuleOptions => [{
-    ttl: 60000,
-    limit: 120,
-    skipIf: (context) => kiosk.isSignedGatewayRequest(context.switchToHttp().getRequest<Request>()),
-  }],
+  useFactory: signedGatewayThrottler,
 };
