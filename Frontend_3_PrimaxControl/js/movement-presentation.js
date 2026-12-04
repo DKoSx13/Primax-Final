@@ -12,5 +12,5 @@ export function formatLiters(value) {
   for (let index = firstGroup; index < digits.length; index += 3) {
     groups.push(digits.slice(index, index + 3));
   }
-  return sign + groups.join(' ') + (fraction === undefined ? '' : ',' + fraction);
+  return sign + groups.join(' ') + (fraction ? ',' + fraction : '');
 }
