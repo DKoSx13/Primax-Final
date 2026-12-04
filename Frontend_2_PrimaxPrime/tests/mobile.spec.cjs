@@ -2,12 +2,24 @@ const {test,expect}=require('@playwright/test');
 test('build: navegación, tamaños móviles, textos largos y contenido libre de barra',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');await page.getByLabel(/^Correo(?: o DNI)?$/,{exact:true}).fill('demo@primaxprime.pe');await page.getByLabel('Contraseña',{exact:true}).fill('FixtureOnly123');await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await expect(page.getByRole('heading',{name:'Hola, Diego'})).toBeVisible();const marker=await page.evaluate(()=>window.__navigationMarker=Math.random());for(const name of ['Consumos','Beneficios','Membresía','Ayuda','Inicio']){await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();await expect(page.getByRole('navigation').getByRole('link',{name,exact:true})).toHaveAttribute('aria-current','page');expect(await page.evaluate(()=>window.__navigationMarker)).toBe(marker);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));expect(await page.evaluate(()=>document.querySelector('main').getBoundingClientRect().bottom<=document.querySelector('nav').getBoundingClientRect().top)).toBe(true);}await page.getByRole('navigation').getByRole('link',{name:'Membresía',exact:true}).click();await page.getByLabel('Nombre en este dispositivo',{exact:true}).fill('Diego '.repeat(12));await page.getByRole('button',{name:'Guardar cambios'}).click();await page.getByRole('navigation').getByRole('link',{name:'Inicio',exact:true}).click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.reload();await expect(page.getByRole('heading',{name:/Hola, Diego/})).toBeVisible();expect(errors).toEqual([]);});
 test('recarga, persistencia, historial, canje y preferencias',async({page})=>{await page.goto('/');await page.getByLabel(/^Correo(?: o DNI)?$/,{exact:true}).fill('demo@primaxprime.pe');await page.getByLabel('Contraseña',{exact:true}).fill('FixtureOnly123');await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await page.getByLabel('Seleccionar vehículo').selectOption('DEF-456');await page.getByRole('button',{name:'Recargar saldo'}).click();await page.getByLabel('Monto en soles').fill('50');await page.getByRole('button',{name:'Confirmar recarga'}).click();await expect(page.locator('.balance')).toContainText('50.00');await page.reload();await expect(page.getByLabel('Seleccionar vehículo')).toHaveValue('DEF-456');await expect(page.locator('.balance')).toContainText('50.00');await page.getByRole('navigation').getByRole('link',{name:'Consumos',exact:true}).click();await page.getByRole('tab',{name:'Recargas',exact:true}).click();await expect(page.locator('.movement').first()).toContainText('50.00');await page.locator('.movement').first().getByRole('button',{name:'Ver detalle'}).click();await expect(page.getByRole('dialog')).toContainText('PRIME-001');await page.getByRole('button',{name:'Cerrar',exact:true}).click();await page.getByRole('navigation').getByRole('link',{name:'Beneficios',exact:true}).click();await page.getByRole('button',{name:'Ver beneficio'}).nth(1).click();await page.getByRole('button',{name:'Canjear por 400 puntos'}).click();await expect(page.locator('.mini-points')).toContainText('2,050');await expect(page.locator('.coupon')).toHaveCount(1);await page.getByRole('navigation').getByRole('link',{name:'Membresía',exact:true}).click();await page.getByLabel('Notificaciones de promociones').uncheck();await page.reload();await page.getByRole('navigation').getByRole('link',{name:'Membresía',exact:true}).click();await expect(page.getByLabel('Notificaciones de promociones')).not.toBeChecked();});
 
-test('tarjeta de membresía exclusiva de su pestaña y navegación fija al hacer scroll', async ({ page }) => {
+test('tarjeta de feria en Inicio, código destacado en Membresía y navegación fija', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel(/^Correo(?: o DNI)?$/, { exact: true }).fill('demo@primaxprime.pe');
   await page.getByLabel('Contraseña', { exact: true }).fill('FixtureOnly123');
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
-  await expect(page.locator('.wallet-summary .balance')).toBeVisible();
+  const card = page.getByRole('article', { name: 'Tarjeta de membresía de Inicio' });
+  await expect(card).toContainText('Mi membresía');
+  await expect(card.locator('.member-card-number')).toContainText('PRIME-001');
+  await expect(card.locator('.balance')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('display', 'block');
+  await expect(card.getByRole('progressbar')).toBeVisible();
+  expect(await card.evaluate(el => {
+    const cardBounds = el.getBoundingClientRect();
+    return cardBounds.right <= innerWidth && [...el.children].every(child => {
+      const { left, right } = child.getBoundingClientRect();
+      return left >= cardBounds.left && right <= cardBounds.right;
+    });
+  })).toBe(true);
   await expect(page.getByRole('region', { name: 'Tarjeta de membresía' })).toHaveCount(0);
   await expect(page.locator('.member-number')).toHaveCount(0);
 
@@ -72,4 +84,31 @@ test('verifica una cuenta desde Mi membresía con el proveedor local', async ({ 
   await page.getByLabel('Código de seis dígitos').fill('012345');
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByRole('dialog')).toContainText('Verificación completada.');
+});
+
+
+test('saldo disponible, retención, pendiente y concordancia de Bonus', async ({ page }) => {
+  let balancePoints = 0;
+  await page.route('**/api/v1/memberships/me', route => route.fulfill({
+    json: { user: { name: 'Diego' }, number: 'PRIME-001', points: balancePoints, pendingBalance: 3, vehicles: [] },
+  }));
+  await page.route('**/api/v1/memberships/me/wallet', route => route.fulfill({
+    json: { balance: '11.00', available: '7.00', reserved: '4.00', total: '11.00', movements: [] },
+  }));
+  await page.goto('/');
+  await page.getByLabel(/^Correo(?: o DNI)?$/, { exact: true }).fill('demo@primaxprime.pe');
+  await page.getByLabel('Contraseña', { exact: true }).fill('FixtureOnly123');
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page.locator('.member-card .balance')).toContainText('7.00');
+  await expect(page.locator('.balance-note')).toContainText('4.00');
+  await expect(page.locator('.pending-balance')).toContainText('3.00');
+  const bonus = page.getByRole('region', { name: 'Puntos Bonus' });
+  for (const [amount, message] of [[0, 'puntos acumulados'], [1, 'punto acumulado'], [2, 'puntos acumulados']]) {
+    if (amount) {
+      balancePoints = amount;
+      await page.reload();
+    }
+    await expect(bonus.locator('.bonus-card-icon')).toBeVisible();
+    await expect(bonus.locator('strong')).toHaveText(`${amount} ${message}`);
+  }
 });

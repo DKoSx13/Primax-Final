@@ -13,55 +13,15 @@
 .brand img{display:block;width:240px;max-width:100%;height:auto;object-fit:contain}.login-brand{max-width:100%}.header .brand{min-width:0;max-width:calc(100% - 48px);justify-content:center}
 
 :root{--navigation-space:90px;scroll-padding-bottom:calc(var(--navigation-space) + env(safe-area-inset-bottom))}
-.wallet-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#f6f8fb;border:1px solid #e1e8ef;border-radius:16px}
-.wallet-summary .balance-label{margin:0;color:var(--muted);font-size:12px}
-.wallet-summary .balance{margin:2px 0 0;color:var(--blue);font-size:clamp(22px,7vw,30px);overflow-wrap:anywhere}
-.wallet-summary .recharge{width:auto;min-height:44px;margin:0;padding:8px 11px;flex-shrink:0;font-size:12px}
-.wallet-summary .recharge svg{width:16px;height:16px}
-.wallet-summary .balance-note{flex-basis:100%;margin:0;color:var(--muted);font-size:11px}
+.member-card .balance{overflow-wrap:anywhere}
 .profile + .member-card{margin-top:14px;padding:14px}
 .member-number{display:grid;justify-content:stretch;gap:8px;text-align:center;color:#003264;background:#fff;border:1px solid #d6e5f3;border-radius:14px;padding:16px 6px;margin:0;letter-spacing:0}
 .member-number strong{font-family:'DejaVu Sans Mono',Consolas,monospace;font-size:clamp(28px,11vw,48px);line-height:1.15;font-weight:900;overflow-wrap:anywhere}
 .member-number span{font-size:12px;letter-spacing:0;color:#294b6b}
 
-/* Restaurar tarjeta original de Inicio */
-.member-card {
-  color: white;
-  background: radial-gradient(ellipse at 120% -20%, #407eaf80 0%, transparent 60%),
-              linear-gradient(125deg, #003264, #075487);
-  border-radius: 23px;
-  padding: 23px;
-  box-shadow: inset 0 3px var(--orange), 0 12px 25px #003b7120;
-  position: relative;
-  overflow: hidden;
-}
-.member-card .card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #d6e5f3;
-}
-.member-card .balance-label {
-  margin-top: 25px;
-  font-size: 11px;
-  color: #c5d8eb;
-}
-.member-card .balance {
-  font-size: 36px;
-  font-weight: 750;
-  letter-spacing: -1px;
-  margin: 2px 0 22px;
-}
-.member-card .progress {
-  background: #ffffff29;
-}
-.member-card .progress-label {
-  color: #c7ddeb;
-}
-@media(max-width:374px) {
-  .member-card { padding:20px; }
-}
+.member-card-number{display:flex;justify-content:space-between;gap:8px;font-size:10px;letter-spacing:1px;margin-bottom:22px;color:#c7ddeb;overflow-wrap:anywhere}
+.member-card-number span{font-size:8px;letter-spacing:2px;text-align:right}
+
 
 /* Bonus: original vector illustration, non-interactive; points come from the API. */
 .bonus-card-icon {
