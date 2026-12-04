@@ -17,6 +17,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            manifestPlaceholders = [primeCleartextTraffic: providers.gradleProperty('primeCleartextTraffic').orElse('false').get()]
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

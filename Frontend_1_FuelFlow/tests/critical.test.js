@@ -70,10 +70,44 @@ test('critical dispatch failure stops timer and preserves reached state for inte
   assert.equal(saved.estadoOperacion,'INTERVENTION_REQUIRED');assert.equal(persisted,'auth');
   assert.match(message,/intervención/);
 });
+test('slow progress sends one request and then the exact final checkpoint', async () => {
+  const requests = [];
+  const checkpoints = [];
+  let finishProgress;
+  const state = {
+    autorizacionId: 'auth', estadoOperacion: 'ABASTECIENDO', combustible: { precio: 20 },
+    total: 2, ultimoAvanceEnviado: 0,
+  };
+  const context = {
+    state, performance: { now: () => 0 },
+    transactionsService: { checkpoint: snapshot => checkpoints.push(snapshot.total) },
+    authorizationService: {
+      progress(id, amount, gallons) {
+        requests.push([id, amount, gallons]);
+        return requests.length === 1 ? new Promise(resolve => { finishProgress = resolve; }) : Promise.resolve();
+      },
+    },
+  };
+  vm.runInNewContext(source.slice(source.indexOf('const PROGRESS_INTERVAL_MS'), source.indexOf('function requerirIntervencion')) +
+    '\nglobalThis.report = reportarAvance;', context);
+  const first = context.report();
+  for (const amount of [3, 4, 5, 6]) {
+    state.total = amount;
+    await context.report();
+  }
+  state.total = 7.25;
+  const last = context.report(true);
+  assert.deepEqual(requests, [['auth', '2.00', '0.100']]);
+  assert.equal(checkpoints.at(-1), 7.25);
+  finishProgress();
+  await Promise.all([first, last]);
+  assert.deepEqual(requests, [['auth', '2.00', '0.100'], ['auth', '7.25', '0.362']]);
+  assert.equal(state.ultimoAvanceEnviado, 7.25);
+});
 test('audit timer scenario: no Backend response means no dispatch',async()=>{
   let resolve;let dispatched=false;
   const context={state:{},$:()=>({}),t:x=>x,mostrarPantalla(){},mostrarModal:(_a,_b,_c,fn)=>fn?.(),simularDespacho:()=>{dispatched=true;},ejecutarReserva:()=>new Promise(r=>{resolve=r;})};
-  const script=source.slice(source.indexOf('let paymentInFlight'),source.indexOf('// ---------- Aviso de consumo'));
+  const script=source.slice(source.indexOf('let paymentInFlight'),source.indexOf('// ---------- Simulación de despacho'));
   vm.runInNewContext(script+'\nglobalThis.pending = procesarPago();',context);
   assert.equal(dispatched,false);assert.equal(context.state.pagoAutorizado,undefined);
   resolve();await context.pending;

@@ -11,7 +11,7 @@ export async function apiClient(path, { method = 'GET', body, authenticated = tr
   } catch { throw Error('No pudimos conectar. Revisa tu conexión y vuelve a intentarlo.'); }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && authenticated) {
+    if (response.status === 401 && authenticated && token && session()?.token === token) {
       clearSession(); globalThis.dispatchEvent?.(new Event('prime-session-expired'));
     }
     const message = response.status === 401

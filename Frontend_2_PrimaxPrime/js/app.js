@@ -3,7 +3,7 @@ import {paymentState} from './services/paymentState.js';
 import {views,movements} from './views.js';
 import {icon,escape as e,money} from './components.js';
 import {digitalReceiptMarkup} from './receipt-view.js';
-import {vehicleService,transactionService,benefitsService,memberService,settingsService,refreshData,resetData} from './services/index.js';
+import {vehicleService,transactionService,benefitsService,memberService,settingsService,refreshData,resetData,dataRevision} from './services/index.js';
 import {authService} from './services/authService.js';
 import {loginView} from './login.js';
 import {openVerification, submitVerification} from './verification.js';
@@ -13,9 +13,39 @@ import {SESSION_KEY} from './services/session.js';
 const main=document.querySelector('#main'),dialog=document.querySelector('#dialog');
 const routes={inicio:'Inicio',consumos:'Consumos',beneficios:'Beneficios',membresia:'Membresía',ayuda:'Ayuda'};
 let route='inicio',timer,ready=false;
-async function synchronize(){if(!authService.isAuthenticated())return;try{const changed=await refreshData();if(!authService.isAuthenticated())return;ready=true;if(changed&&!dialog.open&&!document.activeElement?.matches('input,textarea,select')&&['inicio','consumos','beneficios','membresia'].includes(route)){const scroll=scrollY;const tab=document.querySelector('[data-tab][aria-selected="true"]')?.dataset.tab;render();if(tab)document.querySelector('[data-tab="'+tab+'"]')?.click();scrollTo(0,scroll);}}catch(err){toast(err.message);if(!authService.isAuthenticated()){resetData();ready=false;render();}}}
+let renderedRevision = -1;
+let synchronizing = false;
+
+function renderSynchronizedData() {
+  if (!ready || document.hidden || renderedRevision === dataRevision() || dialog.open ||
+      main.contains(document.activeElement) && document.activeElement.matches('input,textarea,select') ||
+      !['inicio','consumos','beneficios','membresia'].includes(route)) return;
+  const scroll = scrollY;
+  const tab = main.querySelector('[data-tab][aria-selected="true"]')?.dataset.tab;
+  render();
+  if (tab) main.querySelector('[data-tab="' + tab + '"]')?.click();
+  scrollTo(0,scroll);
+}
+async function synchronize() {
+  if (document.hidden || synchronizing) return;
+  if (!authService.isAuthenticated()) {
+    if (ready) { resetData(); ready = false; render(); }
+    return;
+  }
+  synchronizing = true;
+  try {
+    await refreshData();
+    if (!authService.isAuthenticated()) return;
+    ready = true;
+    renderSynchronizedData();
+  } catch (error) {
+    if (!ready && authService.isAuthenticated()) toast(error.message);
+  } finally {
+    synchronizing = false;
+  }
+}
 async function boot(){if(authService.isAuthenticated()){main.innerHTML='<section class="panel" role="status">Cargando tu membresía…</section>';try{await refreshData();ready=true;}catch(err){toast(err.message);if(authService.isAuthenticated()){main.innerHTML='<section class="panel"><p>No pudimos cargar tu membresía.</p><button class="primary" data-retry>Cargar nuevamente</button><button data-logout>Cerrar sesión</button></section>';return;}}}if(!authService.isAuthenticated()&&['#registro','#recuperar'].includes(location.hash))render();else goHome();}
-function render(){const authenticated=authService.isAuthenticated();document.body.classList.toggle('login-mode',!authenticated);document.querySelector('.header').hidden=!authenticated;document.querySelector('#navigation').hidden=!authenticated;document.querySelector('.demo').hidden=!authenticated;if(authenticated&&!ready)return;if(!authenticated){if(dialog.open)dialog.close();main.innerHTML=location.hash==='#registro'?registerView():location.hash==='#recuperar'?recoveryView():loginView();document.querySelector('#navigation').innerHTML='';}else{route=location.hash.slice(1) in routes?location.hash.slice(1):'inicio';main.innerHTML=views[route]();renderFuelFlow();document.querySelector('#navigation').innerHTML=Object.entries(routes).map(([id,label])=>`<a href="#${id}" ${id===route?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('');if(route==='membresia')main.insertAdjacentHTML('beforeend','<section class="panel"><h2>Tus veh&#237;culos</h2><button type="button" class="primary" data-add-vehicle>Agregar veh&#237;culo</button></section>');if(route==='membresia')main.insertAdjacentHTML('beforeend','<section class="panel"><h2>Tu sesión</h2><p>Sesión de Primax Prime.</p><button type="button" class="logout-button" data-logout>Cerrar sesión</button></section>');}window.scrollTo(0,0);main.focus({preventScroll:true});}
+function render(){const authenticated=authService.isAuthenticated();document.body.classList.toggle('login-mode',!authenticated);document.querySelector('.header').hidden=!authenticated;document.querySelector('#navigation').hidden=!authenticated;document.querySelector('.demo').hidden=!authenticated;if(authenticated&&!ready)return;if(!authenticated){if(dialog.open)dialog.close();main.innerHTML=location.hash==='#registro'?registerView():location.hash==='#recuperar'?recoveryView():loginView();document.querySelector('#navigation').innerHTML='';}else{renderedRevision=dataRevision();route=location.hash.slice(1) in routes?location.hash.slice(1):'inicio';main.innerHTML=views[route]();renderFuelFlow();document.querySelector('#navigation').innerHTML=Object.entries(routes).map(([id,label])=>`<a href="#${id}" ${id===route?'aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('');if(route==='membresia')main.insertAdjacentHTML('beforeend','<section class="panel"><h2>Tus veh&#237;culos</h2><button type="button" class="primary" data-add-vehicle>Agregar veh&#237;culo</button></section>');if(route==='membresia')main.insertAdjacentHTML('beforeend','<section class="panel"><h2>Tu sesión</h2><p>Sesión de Primax Prime.</p><button type="button" class="logout-button" data-logout>Cerrar sesión</button></section>');}window.scrollTo(0,0);main.focus({preventScroll:true});}
 function goHome(){history.replaceState(null,'',location.pathname+location.search+'#inicio');render();}
 function toast(message){const t=document.querySelector('#toast');t.textContent=message;t.classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('visible'),4000);}
 function modal(content){dialog.innerHTML=`<button class="close icon-button" data-close aria-label="Cerrar">×</button>${content}`;dialog.showModal();}
@@ -43,6 +73,8 @@ window.addEventListener('storage',event=>{if(event.key===SESSION_KEY||event.key=
 window.addEventListener('hashchange',()=>{if(location.hash!=='#recuperar')clearRecovery();render();});
 document.addEventListener('change',event=>{if(!event.target.matches('[data-document-type]'))return;for(const group of event.target.form.querySelectorAll('[data-identity]')){group.hidden=group.dataset.identity!==event.target.value;group.querySelector('input').disabled=group.hidden;}});
 window.addEventListener('prime-session-expired',()=>{resetData();ready=false;render();});
+dialog.addEventListener('close', renderSynchronizedData);
+main.addEventListener('focusout', () => queueMicrotask(renderSynchronizedData));
 window.addEventListener('focus',()=>void synchronize());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void synchronize();});
 setInterval(()=>{if(!document.hidden)void synchronize();},10000);

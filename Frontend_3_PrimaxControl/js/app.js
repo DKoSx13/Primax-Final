@@ -76,6 +76,63 @@ function showError(error, title = 'No se pudo completar la solicitud') {
   const target = document.querySelector('#content');
   if (target) target.insertAdjacentHTML('afterbegin', `<p class="error-banner" role="alert"><strong>${esc(title)}.</strong> ${esc(incidentMessage(error))}</p>`);
 }
+const liveRegions = '.page-heading .muted, .metrics, .dashboard-grid, .operation-list, .table-wrap tbody';
+let liveView;
+let livePolling = false;
+
+function startLiveView(render, filters, background, message) {
+  if (background) return liveView;
+  const view = { render, filters, content: document.querySelector('#content'), loading: true };
+  liveView = view;
+  loading(message);
+  return view;
+}
+
+function canRefreshView(view) {
+  return view === liveView && view.content.isConnected && session && !busy && !document.hidden &&
+    !view.content.querySelector('dialog[open], button:disabled');
+}
+
+function showLiveView(view, background, html) {
+  if (view !== liveView || !view.content.isConnected) return false;
+  if (!background) {
+    view.content.innerHTML = html;
+    return true;
+  }
+  if (!canRefreshView(view)) return false;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const updates = template.content.querySelectorAll(liveRegions);
+  const regions = view.content.querySelectorAll(liveRegions);
+  if (updates.length !== regions.length) return false;
+  for (const [index, region] of regions.entries()) {
+    if (!region.contains(document.activeElement) && region.innerHTML !== updates[index].innerHTML)
+      region.replaceChildren(...updates[index].childNodes);
+  }
+  return true;
+}
+
+function liveViewError(view, background, error) {
+  if (view !== liveView || !view.content.isConnected) return;
+  if (error.status === 401 && session) {
+    session = null;
+    selectedStation = '';
+    stopAssistancePolling();
+    resetAssistanceNotifications();
+    login('Tu sesión venció. Vuelve a ingresar.');
+  } else if (!background) {
+    showError(error);
+  }
+}
+
+async function refreshLiveView() {
+  const view = liveView;
+  if (!view || view.loading || livePolling || !canRefreshView(view)) return;
+  livePolling = true;
+  try { await view.render(view.filters, true); }
+  finally { livePolling = false; }
+}
+
 function stationsOptions(selected = selectedStation) {
   return session.stations.map((station) => `<option value="${esc(station.id)}" ${station.id === selected ? 'selected' : ''}>${esc(station.name)} · ${esc(station.code)}</option>`).join('');
 }
@@ -113,13 +170,14 @@ async function renderVehicles(filters = {}) {
   } catch (error) { showError(error); }
 }
 
-async function renderTransactions(filters = {}) {
-  loading('Consultando pagos y transacciones…');
+async function renderTransactions(filters = {}, background = false) {
+  const view = startLiveView(renderTransactions, filters, background, 'Consultando pagos y transacciones…');
   try {
     const query = queryString({ stationId: filters.stationId ?? selectedStation, q: filters.q, status: filters.status, method: filters.method, mode: filters.mode, from: filters.from, to: filters.to });
     const rows = await api(`/control/transactions${query ? `?${query}` : ''}`);
-    document.querySelector('#content').innerHTML = `${heading('PAGOS', 'Transacciones', `${rows.length} transacciones y autorizaciones de pago visibles.`)}<form id="transaction-filters" class="filter-bar"><label>Operación o placa<input name="q" value="${esc(filters.q || '')}" maxlength="80"></label><label>Estado financiero<select name="status"><option value="">Todos</option>${['CAPTURED','PAID','PENDING','PAYMENT_PENDING','PARTIAL','REJECTED','REFUNDED','CANCELLED','ERROR','REVIEW'].map((status) => `<option value="${status}" ${filters.status === status ? 'selected' : ''}>${paymentLabel(status)}</option>`).join('')}</select></label><label>Método<select name="method"><option value="">Todos</option>${['YAPE','PLIN','TARJETA','EFECTIVO','SALDO_PRIME'].map((method) => `<option ${filters.method === method ? 'selected' : ''}>${method}</option>`).join('')}</select></label><label>Modalidad<select name="mode"><option value="">Todas</option><option value="PREPAGO" ${filters.mode === 'PREPAGO' ? 'selected' : ''}>Prepago</option><option value="POSTPAGO" ${filters.mode === 'POSTPAGO' ? 'selected' : ''}>Postpago</option></select></label>${dateInputs(filters)}<button class="secondary">Filtrar</button></form><section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Fecha</th><th>Operación</th><th>Estación</th><th>Cliente / placa</th><th>Combustible</th><th>Modalidad</th><th>Pago</th><th>Estado físico</th><th>Comprobante</th><th>Importe</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td>${stamp(row.occurredAt)}</td><td class="mono" title="Referencia técnica: ${esc(row.operationId)}">${esc(row.number || "Sin correlativo")}</td><td>${esc(row.station.name)}</td><td>${esc(row.customer?.name || '—')}<small class="subcell">${esc(row.plate)}</small></td><td>${esc(row.fuel.name)}</td><td>${esc(row.mode)}</td><td><span class="badge ${row.financialStatus === 'CAPTURED' || row.financialStatus === 'PAID' ? '' : 'warning'}">${esc(paymentLabel(row.financialStatus))}${row.method ? ` · ${esc(row.method)}` : ''}</span></td><td>${esc(paymentLabel(row.reviewStatus || row.physicalStatus))}</td><td>${esc(row.receipt?.documentType || '?')}<small class="subcell mono">${esc(row.receipt?.number || 'Sin comprobante')}</small></td><td>S/ ${fmt(row.amount)}</td><td>${row.transactionId ? `<button class="text-button" data-transaction="${row.transactionId}">Detalle</button>` : 'Autorización'}</td></tr>`).join('') || '<tr><td colspan="11">No hay transacciones para esos filtros.</td></tr>'}</tbody></table></section><dialog id="transaction-dialog"></dialog><dialog id="receipt-dialog"></dialog>`;
-  } catch (error) { showError(error); }
+    showLiveView(view, background, `${heading('PAGOS', 'Transacciones', `${rows.length} transacciones y autorizaciones de pago visibles.`)}<form id="transaction-filters" class="filter-bar"><label>Operación o placa<input name="q" value="${esc(filters.q || '')}" maxlength="80"></label><label>Estado financiero<select name="status"><option value="">Todos</option>${['CAPTURED','PAID','PENDING','PAYMENT_PENDING','PARTIAL','REJECTED','REFUNDED','CANCELLED','ERROR','REVIEW'].map((status) => `<option value="${status}" ${filters.status === status ? 'selected' : ''}>${paymentLabel(status)}</option>`).join('')}</select></label><label>Método<select name="method"><option value="">Todos</option>${['YAPE','PLIN','TARJETA','EFECTIVO','SALDO_PRIME'].map((method) => `<option ${filters.method === method ? 'selected' : ''}>${method}</option>`).join('')}</select></label><label>Modalidad<select name="mode"><option value="">Todas</option><option value="PREPAGO" ${filters.mode === 'PREPAGO' ? 'selected' : ''}>Prepago</option><option value="POSTPAGO" ${filters.mode === 'POSTPAGO' ? 'selected' : ''}>Postpago</option></select></label>${dateInputs(filters)}<button class="secondary">Filtrar</button></form><section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Fecha</th><th>Operación</th><th>Estación</th><th>Cliente / placa</th><th>Combustible</th><th>Modalidad</th><th>Pago</th><th>Estado físico</th><th>Comprobante</th><th>Importe</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td>${stamp(row.occurredAt)}</td><td class="mono" title="Referencia técnica: ${esc(row.operationId)}">${esc(row.number || "Sin correlativo")}</td><td>${esc(row.station.name)}</td><td>${esc(row.customer?.name || '—')}<small class="subcell">${esc(row.plate)}</small></td><td>${esc(row.fuel.name)}</td><td>${esc(row.mode)}</td><td><span class="badge ${row.financialStatus === 'CAPTURED' || row.financialStatus === 'PAID' ? '' : 'warning'}">${esc(paymentLabel(row.financialStatus))}${row.method ? ` · ${esc(row.method)}` : ''}</span></td><td>${esc(paymentLabel(row.reviewStatus || row.physicalStatus))}</td><td>${esc(row.receipt?.documentType || '?')}<small class="subcell mono">${esc(row.receipt?.number || 'Sin comprobante')}</small></td><td>S/ ${fmt(row.amount)}</td><td>${row.transactionId ? `<button class="text-button" data-transaction="${row.transactionId}">Detalle</button>` : 'Autorización'}</td></tr>`).join('') || '<tr><td colspan="11">No hay transacciones para esos filtros.</td></tr>'}</tbody></table></section><dialog id="transaction-dialog"></dialog><dialog id="receipt-dialog"></dialog>`);
+  } catch (error) { liveViewError(view, background, error); }
+  finally { if (!background) view.loading = false; }
 }
 
 function receiptMarkup(receipt) {
@@ -142,39 +200,40 @@ async function showReceipt(transactionId) {
   } catch (error) { window.alert(incidentMessage(error)); }
 }
 
-async function renderDashboard() {
-  loading();
+async function renderDashboard(_filters = {}, background = false) {
+  const view = startLiveView(renderDashboard, _filters, background);
   try {
     const suffix = selectedStation ? `?stationId=${encodeURIComponent(selectedStation)}` : '';
     const data = await api(`/control/dashboard${suffix}`);
     const unavailable = data.terminals.filter((entry) => ['ASISTENCIA', 'FUERA_DE_SERVICIO'].includes(entry.status)).reduce((sum, entry) => sum + entry.count, 0);
-    document.querySelector('#content').innerHTML = `${heading('RESUMEN OPERATIVO', 'Panel de control', 'Indicadores consultados en tiempo real desde Primax.')}<section class="metrics"><article class="metric"><span>Operaciones hoy</span><strong>${data.operationsToday}</strong><small>Transacciones registradas</small></article><article class="metric"><span>Operaciones activas</span><strong>${data.activeOperations}</strong><small>Atenciones abiertas</small></article><article class="metric"><span>Ingresos confirmados hoy</span><strong>S/ ${fmt(data.capturedRevenueToday)}</strong><small>Pagos confirmados</small></article><article class="metric"><span>Clientes activos</span><strong>${data.activeCustomers ?? '—'}</strong><small>Usuarios activos con actividad en alcance</small></article><article class="metric"><span>Membresías activas</span><strong>${data.activeMemberships ?? '—'}</strong><small>Membresías en estado activo</small></article><article class="metric"><span>Incidencias abiertas</span><strong>${data.openIncidents}</strong><small>Abiertas o en revisión</small></article><article class="metric"><span>Terminales no disponibles</span><strong>${unavailable}</strong><small>Asistencia o fuera de servicio</small></article></section><div class="grid dashboard-grid"><section class="panel"><div class="panel-head"><h2>Combustible disponible</h2><span>${data.reviewPairs} pares en revisión</span></div>${fuelSummaryMarkup(data, { esc, fmt, statusLabel })}</section><section class="panel"><div class="panel-head"><h2>Estado de terminales</h2><span>${data.stations.length} ${data.stations.length === 1 ? 'estación visible' : 'estaciones visibles'}</span></div><div class="terminal-stats">${data.terminals.map((item) => `<div><span class="status-dot ${['ASISTENCIA','FUERA_DE_SERVICIO'].includes(item.status) ? 'red' : ''}"></span>${esc(statusLabel(item.status))}<strong>${item.count}</strong></div>`).join('') || '<p class="muted">Sin terminales registradas.</p>'}</div></section></div>`;
-    document.querySelector('#content .metrics').insertAdjacentHTML('beforeend', ecoDigitalMetricMarkup(data.receiptsWithoutPrint));
-  } catch (error) { document.querySelector('#content').innerHTML = `${heading('RESUMEN OPERATIVO', 'Panel de control')}${panel(incidentMessage(error), 'denied')}`; }
+    showLiveView(view, background, `${heading('RESUMEN OPERATIVO', 'Panel de control', 'Indicadores consultados en tiempo real desde Primax.')}<section class="metrics"><article class="metric"><span>Operaciones hoy</span><strong>${data.operationsToday}</strong><small>Transacciones registradas</small></article><article class="metric"><span>Operaciones activas</span><strong>${data.activeOperations}</strong><small>Atenciones abiertas</small></article><article class="metric"><span>Ingresos confirmados hoy</span><strong>S/ ${fmt(data.capturedRevenueToday)}</strong><small>Pagos confirmados</small></article><article class="metric"><span>Clientes activos</span><strong>${data.activeCustomers ?? '—'}</strong><small>Usuarios activos con actividad en alcance</small></article><article class="metric"><span>Membresías activas</span><strong>${data.activeMemberships ?? '—'}</strong><small>Membresías en estado activo</small></article><article class="metric"><span>Incidencias abiertas</span><strong>${data.openIncidents}</strong><small>Abiertas o en revisión</small></article><article class="metric"><span>Terminales no disponibles</span><strong>${unavailable}</strong><small>Asistencia o fuera de servicio</small></article>${ecoDigitalMetricMarkup(data.receiptsWithoutPrint)}</section><div class="grid dashboard-grid"><section class="panel"><div class="panel-head"><h2>Combustible disponible</h2><span>${data.reviewPairs} pares en revisión</span></div>${fuelSummaryMarkup(data, { esc, fmt, statusLabel })}</section><section class="panel"><div class="panel-head"><h2>Estado de terminales</h2><span>${data.stations.length} ${data.stations.length === 1 ? 'estación visible' : 'estaciones visibles'}</span></div><div class="terminal-stats">${data.terminals.map((item) => `<div><span class="status-dot ${['ASISTENCIA','FUERA_DE_SERVICIO'].includes(item.status) ? 'red' : ''}"></span>${esc(statusLabel(item.status))}<strong>${item.count}</strong></div>`).join('') || '<p class="muted">Sin terminales registradas.</p>'}</div></section></div>`);
+  } catch (error) { liveViewError(view, background, error); }
+  finally { if (!background) view.loading = false; }
 }
 
-async function renderOperations(filters = {}) {
-  loading('Consultando operaciones…');
+async function renderOperations(filters = {}, background = false) {
+  const view = startLiveView(renderOperations, filters, background, 'Consultando operaciones…');
   try {
     const stationId = filters.stationId ?? selectedStation;
     const query = queryString({ stationId, terminalId: filters.terminalId, pumpId: filters.pumpId, status: filters.status, mode: filters.mode, from: filters.from, to: filters.to });
     const rows = await api(`/control/operations${query ? `?${query}` : ''}`);
-    const equipmentRows = filters.terminalId || filters.pumpId
+    const equipmentRows = !background && (filters.terminalId || filters.pumpId)
       ? await api(`/control/operations${stationId ? `?stationId=${encodeURIComponent(stationId)}` : ''}`)
       : rows;
     const terminals = [...new Map(equipmentRows.filter((row) => row.terminal).map((row) => [row.terminal.id, row.terminal])).values()];
     const pumps = [...new Map(equipmentRows.filter((row) => row.pump).map((row) => [row.pump.id, row.pump])).values()];
     const equipmentFilters = `<label>Terminal<select name="terminalId"><option value="">Todas</option>${terminals.map((terminal) => `<option value="${esc(terminal.id)}" ${filters.terminalId === terminal.id ? 'selected' : ''}>${esc(terminal.code)}</option>`).join('')}</select></label><label>Surtidor<select name="pumpId"><option value="">Todos</option>${pumps.map((pump) => `<option value="${esc(pump.id)}" ${filters.pumpId === pump.id ? 'selected' : ''}>${esc(pump.code)}</option>`).join('')}</select></label>`;
-    document.querySelector('#content').innerHTML = `${heading('ACTIVIDAD', 'Operaciones', `${rows.length} operaciones en el resultado.`)}<form id="operation-filters" class="filter-bar"><label>Estado<select name="status"><option value="">Todos</option>${['ACTIVE','INTERVENTION_REQUIRED','CLOSED','RESERVED','DISPENSING','SETTLED','RELEASED','PAID','REFUNDED','PAYMENT_PENDING'].map((status) => `<option value="${status}" ${filters.status === status ? 'selected' : ''}>${operationStatusLabel(status)}</option>`).join('')}</select></label><label>Modalidad<select name="mode"><option value="">Todas</option><option value="PREPAGO" ${filters.mode === 'PREPAGO' ? 'selected' : ''}>Prepago</option><option value="POSTPAGO" ${filters.mode === 'POSTPAGO' ? 'selected' : ''}>Postpago</option></select></label>${equipmentFilters}${dateInputs(filters)}<button class="secondary">Filtrar</button></form><section class="operation-list" aria-label="Operaciones visibles">${rows.map((row) => `<article class="operation-card"><div class="operation-card-head"><div><span class="field-label">Operación</span><strong class="mono" title="UUID: ${esc(row.operationId)}">${esc(row.number || "Sin correlativo")}</strong></div><span class="badge" title="Estado: ${esc(row.status)}">${esc(operationStatusLabel(row.status))}</span><div class="operation-card-date"><span class="field-label">Fecha y hora</span><strong>${stamp(row.occurredAt)}</strong></div></div><div class="operation-card-grid"><div><span class="field-label">Estación</span>${esc(row.station?.name || '—')}</div><div><span class="field-label">Terminal / surtidor</span>${esc(row.terminal?.code || '—')} / ${esc(row.pump?.code || '—')}</div>${row.plate ? `<div><span class="field-label">Placa</span><span class="mono">${esc(row.plate)}</span></div>` : ''}<div><span class="field-label">Combustible</span>${esc(row.fuel?.name || '—')}</div><div><span class="field-label">Modalidad</span>${esc(row.mode === 'PREPAGO' ? 'Prepago' : row.mode === 'POSTPAGO' ? 'Postpago' : row.mode || '—')}</div>${row.financialStatus ? `<div><span class="field-label">Estado financiero</span><span class="badge">${esc(operationFinancialLabel(row.financialStatus))}</span></div>` : ''}${row.receipt?.number ? `<div><span class="field-label">Comprobante</span><span class="mono">${esc(row.receipt.number)}</span></div>` : ''}${row.amount == null ? '' : `<div><span class="field-label">Importe</span>S/ ${fmt(row.amount)}</div>`}${row.dispensedGallons == null ? '' : `<div><span class="field-label">Despacho</span>${fmt(row.dispensedGallons,3)} gal</div>`}</div><div class="operation-card-actions"><button type="button" class="secondary" data-operation="${esc(row.operationId)}">Consultar detalle</button></div></article>`).join('') || '<section class="panel"><p class="muted">No hay operaciones para esos filtros.</p></section>'}</section><dialog id="operation-dialog"></dialog>`;
-  } catch (error) { showError(error); }
+    showLiveView(view, background, `${heading('ACTIVIDAD', 'Operaciones', `${rows.length} operaciones en el resultado.`)}<form id="operation-filters" class="filter-bar"><label>Estado<select name="status"><option value="">Todos</option>${['ACTIVE','INTERVENTION_REQUIRED','CLOSED','RESERVED','DISPENSING','SETTLED','RELEASED','PAID','REFUNDED','PAYMENT_PENDING'].map((status) => `<option value="${status}" ${filters.status === status ? 'selected' : ''}>${operationStatusLabel(status)}</option>`).join('')}</select></label><label>Modalidad<select name="mode"><option value="">Todas</option><option value="PREPAGO" ${filters.mode === 'PREPAGO' ? 'selected' : ''}>Prepago</option><option value="POSTPAGO" ${filters.mode === 'POSTPAGO' ? 'selected' : ''}>Postpago</option></select></label>${equipmentFilters}${dateInputs(filters)}<button class="secondary">Filtrar</button></form><section class="operation-list" aria-label="Operaciones visibles">${rows.map((row) => `<article class="operation-card"><div class="operation-card-head"><div><span class="field-label">Operación</span><strong class="mono" title="UUID: ${esc(row.operationId)}">${esc(row.number || "Sin correlativo")}</strong></div><span class="badge" title="Estado: ${esc(row.status)}">${esc(operationStatusLabel(row.status))}</span><div class="operation-card-date"><span class="field-label">Fecha y hora</span><strong>${stamp(row.occurredAt)}</strong></div></div><div class="operation-card-grid"><div><span class="field-label">Estación</span>${esc(row.station?.name || '—')}</div><div><span class="field-label">Terminal / surtidor</span>${esc(row.terminal?.code || '—')} / ${esc(row.pump?.code || '—')}</div>${row.plate ? `<div><span class="field-label">Placa</span><span class="mono">${esc(row.plate)}</span></div>` : ''}<div><span class="field-label">Combustible</span>${esc(row.fuel?.name || '—')}</div><div><span class="field-label">Modalidad</span>${esc(row.mode === 'PREPAGO' ? 'Prepago' : row.mode === 'POSTPAGO' ? 'Postpago' : row.mode || '—')}</div>${row.financialStatus ? `<div><span class="field-label">Estado financiero</span><span class="badge">${esc(operationFinancialLabel(row.financialStatus))}</span></div>` : ''}${row.receipt?.number ? `<div><span class="field-label">Comprobante</span><span class="mono">${esc(row.receipt.number)}</span></div>` : ''}${row.amount == null ? '' : `<div><span class="field-label">Importe</span>S/ ${fmt(row.amount)}</div>`}${row.dispensedGallons == null ? '' : `<div><span class="field-label">Despacho</span>${fmt(row.dispensedGallons,3)} gal</div>`}</div><div class="operation-card-actions"><button type="button" class="secondary" data-operation="${esc(row.operationId)}">Consultar detalle</button></div></article>`).join('') || '<section class="panel"><p class="muted">No hay operaciones para esos filtros.</p></section>'}</section><dialog id="operation-dialog"></dialog>`);
+  } catch (error) { liveViewError(view, background, error); }
+  finally { if (!background) view.loading = false; }
 }
 
-async function renderTerminals() {
-  loading('Consultando terminales y surtidores…');
+async function renderTerminals(_filters = {}, background = false) {
+  const view = startLiveView(renderTerminals, _filters, background, 'Consultando terminales y surtidores…');
   try {
     const suffix = selectedStation ? `?stationId=${encodeURIComponent(selectedStation)}` : '';
     const { terminals, pumps } = await api(`/control/terminals${suffix}`);
-    document.querySelector('#content').innerHTML = `${heading('EQUIPOS', 'Terminales y surtidores', 'Consulta la disponibilidad y administra el mantenimiento de terminales autorizadas.')}
+    showLiveView(view, background, `${heading('EQUIPOS', 'Terminales y surtidores', 'Consulta la disponibilidad y administra el mantenimiento de terminales autorizadas.')}
       <section class="panel table-wrap" tabindex="0"><div class="panel-head"><h2>Terminales</h2></div><table><thead><tr><th>Estación</th><th>Terminal</th><th>Estado actual</th><th>Surtidor</th><th>Operación</th><th>Última actividad</th><th>Cambio por</th><th>Motivo de suspensión</th><th>Acción</th></tr></thead><tbody>${terminals.map((terminal) => {
         const operation = terminal.operations[0];
         const enabled = ['DISPONIBLE', 'EN_USO'].includes(terminal.operationalStatus);
@@ -187,17 +246,19 @@ async function renderTerminals() {
           ? `<button class="text-button" data-operation-resolve="${esc(operation.operationId)}">Resolver operación</button>` : '';
         return `<tr><td>${esc(terminal.station.name)}</td><td>${esc(terminal.code)}</td><td><span class="badge ${enabled ? '' : 'warning'}">${esc(maintenance ? 'En mantenimiento' : statusLabel(terminal.operationalStatus))}</span></td><td>${esc(terminal.assignments[0]?.pump?.code || 'Sin asignar')}</td><td>${operation ? `${esc(operation.number || "Sin correlativo")}` : '—'}</td><td>${stamp(terminal.credentials[0]?.lastUsedAt || terminal.statusChangedAt)}</td><td>${esc(terminal.statusChangedBy || '—')}</td><td>${esc(terminal.suspensionReason || '—')}</td><td>${action}${recovery}</td></tr>`;
       }).join('') || '<tr><td colspan="9">No hay terminales para este alcance.</td></tr>'}</tbody></table></section>
-      <section class="panel table-wrap" tabindex="0"><div class="panel-head"><h2>Surtidores</h2></div><table><thead><tr><th>Estación</th><th>Surtidor</th><th>Nombre</th><th>Terminal asignada</th></tr></thead><tbody>${pumps.map((pump) => `<tr><td>${esc(pump.station.name)}</td><td>${esc(pump.code)}</td><td>${esc(pump.name)}</td><td>${esc(pump.assignments[0]?.terminal?.code || 'Sin asignar')}</td></tr>`).join('') || '<tr><td colspan="4">No hay surtidores activos.</td></tr>'}</tbody></table></section>`;
-  } catch (error) { showError(error); }
+      <section class="panel table-wrap" tabindex="0"><div class="panel-head"><h2>Surtidores</h2></div><table><thead><tr><th>Estación</th><th>Surtidor</th><th>Nombre</th><th>Terminal asignada</th></tr></thead><tbody>${pumps.map((pump) => `<tr><td>${esc(pump.station.name)}</td><td>${esc(pump.code)}</td><td>${esc(pump.name)}</td><td>${esc(pump.assignments[0]?.terminal?.code || 'Sin asignar')}</td></tr>`).join('') || '<tr><td colspan="4">No hay surtidores activos.</td></tr>'}</tbody></table></section>`);
+  } catch (error) { liveViewError(view, background, error); }
+  finally { if (!background) view.loading = false; }
 }
 
-async function renderInventory() {
-  loading('Consultando inventario…');
+async function renderInventory(_filters = {}, background = false) {
+  const view = startLiveView(renderInventory, _filters, background, 'Consultando inventario…');
   try {
     const suffix = selectedStation ? `?stationId=${encodeURIComponent(selectedStation)}` : '';
-    inventoryRows = await api(`/control/inventory${suffix}`);
-    document.querySelector('#content').innerHTML = `${heading('EXISTENCIAS', 'Inventario', 'Disponible = litros físicos − litros reservados. El sistema mantiene el registro de movimientos.')}<section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Estación</th><th>Combustible</th><th>Físico L</th><th>Reservado L</th><th>Disponible L</th><th>Estado</th><th>Última actualización</th><th>Acciones</th></tr></thead><tbody>${inventoryRows.map((row) => `<tr class="${row.activation?.status === 'REVIEW' ? 'review-row' : ''}"><td>${esc(row.station.name)}</td><td>${esc(row.fuel.name)}</td><td>${fmt(row.liters, 3)}</td><td>${fmt(row.reservedLiters, 3)}</td><td><strong>${fmt(row.availableLiters, 3)}</strong></td><td><span class="badge ${row.activation?.status === 'REVIEW' ? 'warning' : ''}">${esc(statusLabel(row.activation?.status))}</span>${row.activation?.reason ? `<small class="subcell">${esc(row.activation.reason)}</small>` : ''}</td><td>${stamp(row.updatedAt)}</td><td><button class="text-button" data-inspect-pair="${row.stationId}:${row.fuelId}">Ver conciliación</button>${has('ADMIN_INVENTORY_RECONCILE') && row.activation?.status === 'REVIEW' ? `<button class="text-button" data-reconcile="${row.stationId}:${row.fuelId}">Reconciliar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8">No hay inventario en este alcance.</td></tr>'}</tbody></table></section><dialog id="reconciliation-dialog"></dialog>`;
-  } catch (error) { showError(error); }
+    const rows = await api(`/control/inventory${suffix}`);
+    if (showLiveView(view, background, `${heading('EXISTENCIAS', 'Inventario', 'Disponible = litros físicos − litros reservados. El sistema mantiene el registro de movimientos.')}<section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Estación</th><th>Combustible</th><th>Físico L</th><th>Reservado L</th><th>Disponible L</th><th>Estado</th><th>Última actualización</th><th>Acciones</th></tr></thead><tbody>${rows.map((row) => `<tr class="${row.activation?.status === 'REVIEW' ? 'review-row' : ''}"><td>${esc(row.station.name)}</td><td>${esc(row.fuel.name)}</td><td>${fmt(row.liters, 3)}</td><td>${fmt(row.reservedLiters, 3)}</td><td><strong>${fmt(row.availableLiters, 3)}</strong></td><td><span class="badge ${row.activation?.status === 'REVIEW' ? 'warning' : ''}">${esc(statusLabel(row.activation?.status))}</span>${row.activation?.reason ? `<small class="subcell">${esc(row.activation.reason)}</small>` : ''}</td><td>${stamp(row.updatedAt)}</td><td><button class="text-button" data-inspect-pair="${row.stationId}:${row.fuelId}">Ver conciliación</button>${has('ADMIN_INVENTORY_RECONCILE') && row.activation?.status === 'REVIEW' ? `<button class="text-button" data-reconcile="${row.stationId}:${row.fuelId}">Reconciliar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8">No hay inventario en este alcance.</td></tr>'}</tbody></table></section><dialog id="reconciliation-dialog"></dialog>`)) inventoryRows = rows;
+  } catch (error) { liveViewError(view, background, error); }
+  finally { if (!background) view.loading = false; }
 }
 
 async function renderMovements(filters = {}) {
@@ -228,16 +289,20 @@ async function renderSupply(message = '') {
   filterFuels();
 }
 
-async function renderIncidents(filters = {}) {
-  loading('Consultando incidencias…');
-  const stationId = filters.stationId ?? selectedStation ?? (!session.global && session.stations.length === 1 ? session.stations[0].id : '');
-  if (!stationId) { document.querySelector('#content').innerHTML = `${heading('SEGUIMIENTO', 'Incidencias')}${panel('Selecciona una estación autorizada para ver incidencias.')}`; return; }
-  if (!canViewStation(session, stationId)) { document.querySelector('#content').innerHTML = `${heading('SEGUIMIENTO', 'Incidencias')}${panel('Estación fuera de tu alcance.', 'denied')}`; return; }
+async function renderIncidents(filters = {}, background = false) {
+  const view = startLiveView(renderIncidents, filters, background, 'Consultando incidencias…');
   try {
+    const stationId = filters.stationId ?? (selectedStation || (!session.global && session.stations.length === 1 ? session.stations[0].id : ''));
+    if (!stationId || !canViewStation(session, stationId)) {
+      if (!background) view.content.innerHTML = heading('SEGUIMIENTO', 'Incidencias') +
+        panel(stationId ? 'Estación fuera de tu alcance.' : 'Selecciona una estación autorizada para ver incidencias.', stationId ? 'denied' : 'empty');
+      return;
+    }
     const query = queryString({ stationId, status: filters.status });
     const rows = await api(`/control/incidents?${query}`);
-    document.querySelector('#content').innerHTML = `${heading('SEGUIMIENTO', 'Incidencias', `${rows.length} registros en esta estación.`)}<form id="incident-filters" class="filter-bar"><label>Estado<select name="status"><option value="">Todos</option>${['OPEN','IN_REVIEW','RESOLVED','DISMISSED'].map((status) => `<option ${filters.status === status ? 'selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label><button class="secondary">Filtrar</button></form><section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Tipo</th><th>Resumen</th><th>Estado</th><th>Fecha</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td><span class="code">${esc(incidentTypeLabel(row.code))}</span></td><td>${esc(incidentSummary(row.summary))}</td><td><span class="badge">${esc(statusLabel(row.status))}</span></td><td>${stamp(row.createdAt)}</td><td><button class="text-button" data-incident="${row.id}">Detalle</button></td></tr>`).join('') || '<tr><td colspan="5">No hay incidencias.</td></tr>'}</tbody></table></section><dialog id="incident-dialog"></dialog>`;
-  } catch (error) { showError(error); }
+    showLiveView(view, background, `${heading('SEGUIMIENTO', 'Incidencias', `${rows.length} registros en esta estación.`)}<form id="incident-filters" class="filter-bar"><label>Estado<select name="status"><option value="">Todos</option>${['OPEN','IN_REVIEW','RESOLVED','DISMISSED'].map((status) => `<option ${filters.status === status ? 'selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label><button class="secondary">Filtrar</button></form><section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Tipo</th><th>Resumen</th><th>Estado</th><th>Fecha</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td><span class="code">${esc(incidentTypeLabel(row.code))}</span></td><td>${esc(incidentSummary(row.summary))}</td><td><span class="badge">${esc(statusLabel(row.status))}</span></td><td>${stamp(row.createdAt)}</td><td><button class="text-button" data-incident="${row.id}">Detalle</button></td></tr>`).join('') || '<tr><td colspan="5">No hay incidencias.</td></tr>'}</tbody></table></section><dialog id="incident-dialog"></dialog>`);
+  } catch (error) { liveViewError(view, background, error); }
+  finally { if (!background) view.loading = false; }
 }
 
 async function renderAccounts(message = '') {
@@ -365,7 +430,7 @@ async function boot() {
     return;
   }
   if (location.hash === '#request-access') { requestAccess(); return; }
-  try { session = await apiClient.session(); if (!location.hash) location.hash = `#${defaultView(session)}`; await route(); }
+  try { session = await apiClient.session(); if (!location.hash) history.replaceState(null, '', `#${defaultView(session)}`); await route(); }
   catch (error) { session = null; resetAssistanceNotifications(); login(error.status === 403 ? 'Esta cuenta no tiene acceso aprobado a Primax Control.' : 'Inicia sesión para continuar.'); }
 }
 
@@ -387,7 +452,7 @@ document.addEventListener('submit', async (event) => {
         history.replaceState(null, '', `${location.pathname}${location.search}#login`); login(result.message);
       } else {
         session = await apiClient.login(Object.fromEntries(new FormData(form)));
-        location.hash = `#${defaultView(session)}`; await route();
+        history.replaceState(null, '', `#${defaultView(session)}`); await route();
       }
     } catch (error) { form.id === 'request-form' ? requestAccess(incidentMessage(error)) : login(incidentMessage(error)); }
     finally { busy = false; }
@@ -548,7 +613,7 @@ document.addEventListener('click', async (event) => {
       dialog.querySelectorAll('[data-incident-status]').forEach((button) => button.addEventListener('click', async () => {
         const reason = button.dataset.incidentStatus === 'IN_REVIEW' ? 'Revisión administrativa iniciada' : window.prompt('Motivo de resolución o descarte:');
         if (!reason) return; button.disabled = true;
-        try { await api(`/control/incidents/${detail.id}/status`, { method: 'POST', body: JSON.stringify({ status: button.dataset.incidentStatus, reason }) }); dialog.close(); await renderIncidents(); }
+        try { await api(`/control/incidents/${detail.id}/status`, { method: 'POST', body: JSON.stringify({ status: button.dataset.incidentStatus, reason }) }); dialog.close(); await renderIncidents(liveView?.filters); }
         catch (error) { window.alert(incidentMessage(error)); button.disabled = false; }
       }));
     } catch (error) { window.alert(incidentMessage(error)); }
@@ -623,5 +688,7 @@ document.addEventListener('click', async (event) => {
   }
 });
 
+document.addEventListener('visibilitychange', () => void refreshLiveView());
+setInterval(() => void refreshLiveView(), 15000);
 window.addEventListener('hashchange', () => { if (session) void route(); else if (location.hash === '#request-access') requestAccess(); else if (location.hash === '#login' || !location.hash) login(); });
 void boot();

@@ -1,6 +1,8 @@
 export function createControlApi(fetchImpl, baseUrl = '/api/v1') {
   async function request(path, options = {}) {
     const response = await fetchImpl(`${baseUrl}${path}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(27000),
       ...options,
       credentials: 'include',
       headers: { 'content-type': 'application/json', ...(options.headers || {}) },

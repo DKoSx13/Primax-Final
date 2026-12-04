@@ -2,6 +2,10 @@
   "appId": "com.primax.prime",
   "appName": "Primax Prime",
   "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
   "android": {
     "allowMixedContent": false
   }

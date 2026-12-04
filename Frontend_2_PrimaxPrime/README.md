@@ -19,7 +19,17 @@ El login conserva el JWT según la arquitectura existente y no persiste contrase
 
 ## Android
 
-El proyecto Capacitor existente puede sincronizarse con `PRIME_API_BASE_URL` apuntando a una API accesible desde el dispositivo. Android no puede usar `localhost` para alcanzar el host; emplea el host del emulador/red en desarrollo y HTTPS cuando corresponda. No incluyas credenciales de Backend en el APK. La integración Android no se usa como despliegue de staging web.
+El APK público usa el origen WebView fijo `https://localhost` y la API pública HTTPS. En Debian, con Node 22, el JDK y el SDK Android compatibles con Gradle, compila desde este directorio con:
+
+```sh
+npm ci --no-audit --no-fund
+export PRIME_API_BASE_URL=https://crate-unpledged-character.ngrok-free.dev/api/v1
+NODE_ENV=production npm run android:sync
+bash android/gradlew -p android assembleDebug --console=plain --no-daemon --max-workers=2
+apksigner verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Puedes ejecutar esos comandos con las herramientas locales o dentro de la imagen de SDK Android disponible en Docker en Debian. La versión debug sirve para instalación directa en el teléfono. Para un entorno HTTP de desarrollo usa la IP accesible desde el dispositivo, configura el origen de la WebView en ese gateway y compila con `-PprimaxCleartextTraffic=true`. El APK de exposición se construye con HTTPS y sin ese parámetro.
 
 ## Alcance académico
 

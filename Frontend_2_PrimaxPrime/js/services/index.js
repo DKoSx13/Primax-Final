@@ -7,11 +7,13 @@ import { benefitsApi } from './benefitsService.js';
 import { walletService } from './walletService.js';
 import { apiClient } from './apiClient.js';
 let loading;
-export function resetData() { write(initialState()); }
+let revision = 0;
+export function dataRevision() { return revision; }
+export function resetData() { write(initialState()); revision++; }
 export function refreshData() {
-  if (loading) return loading;
   const token = session()?.token;
-  loading = Promise.all([membershipService.get(), transactionsService.list(), rewardsService.list(), benefitsApi.list(), rewardsService.redemptions(), walletService.read()]).then(([m, txs, rewards, benefits, redemptions, wallet]) => {
+  if (loading && loading.token === token) return loading.request;
+  const request = Promise.all([membershipService.get(), transactionsService.list(), rewardsService.list(), benefitsApi.list(), rewardsService.redemptions(), walletService.read()]).then(([m, txs, rewards, benefits, redemptions, wallet]) => {
     if (!token || session()?.token !== token) return false;
     const local = localData(), previous = JSON.stringify(read());
     // El saldo y sus movimientos vienen de PostgreSQL. Las preferencias del
@@ -42,9 +44,12 @@ export function refreshData() {
       benefits: benefits.map(b => ({ ...b, cost: b.pointsCost, theme: ['fuel','coffee','wash'].includes(b.code) ? b.code : 'fuel', symbol: b.code === 'coffee' ? '☕' : '✦', tag: b.pointsCost + ' puntos' })),
       redemptions: redemptions.map(r => ({ ...r, title: r.benefit.title })),
     });
-    return previous !== JSON.stringify(read());
-  }).finally(() => { loading = null; });
-  return loading;
+    const changed = previous !== JSON.stringify(read());
+    if (changed) revision++;
+    return changed;
+  }).finally(() => { if (loading?.request === request) loading = null; });
+  loading = { token, request };
+  return request;
 }
 export const memberService = { async updateProfile(data) { await membershipService.update(data); await refreshData(); }, get: () => ({ ...read().member }), progress: () => Math.min(100, read().member.points / 5000 * 100), setName(name) {
   name = String(name).trim(); if (!name || name.length > 80) throw Error('Ingresa un nombre de 1 a 80 caracteres.');

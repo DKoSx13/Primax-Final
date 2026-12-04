@@ -1755,22 +1755,6 @@ async function procesarPago(continuation) {
   } finally { paymentInFlight = false; }
 }
 
-// ---------- Aviso de consumo postpago (solo postpago) ----------
-// El descuento del saldo ya ocurrió al reservar y se liquida al confirmar.
-// Este módulo solo informa el importe consumido antes de emitir el ticket.
-function mostrarConsumoPostpago() {
-  mostrarPantalla('pantalla-procesamiento');
-  $('proc-titulo').innerHTML = t('cobro_titulo');
-  $('proc-pista').innerHTML = t('cobro_pista');
-  actualizarEstado(t('cobro_titulo'));
-  hablar(t('voz_cobrando'));
-  setTimeout(() => {
-    const monto = 'S/ ' + state.total.toFixed(2);
-    hablar(t('voz_cobrado', { monto }));
-    mostrarModal(t('modal_cobro_t'), t('modal_cobro_m', { monto }), '🛢️', mostrarResumen);
-  }, 2200);
-}
-
 // ---------- Simulación de despacho ----------
 /**
  * Tope del abastecimiento en SOLES, no en galones.
@@ -1806,7 +1790,8 @@ function pintarInfoDespacho() {
 
 function simularDespacho() {
   if (!state.autorizacionId || state.estadoOperacion !== 'AUTORIZADO' || (state.modalidad === 'PREPAGO' && !state.pagoAutorizado)) return;
-  progressInFlight = Promise.resolve();
+  progressInFlight = null;
+  lastProgressAt = -Infinity;
   // Reinicia contadores
   state.galones = 0; state.total = 0; state.ultimoAnuncioGalones = 0;
   state.ultimoAvanceEnviado = 0; state.detencionManual = false;
@@ -1877,22 +1862,40 @@ function simularDespacho() {
  * detienen la automatización: el último avance validado por Backend es la
  * fuente de verdad del cierre y una discrepancia requiere intervención.
  */
-let progressInFlight = Promise.resolve();
-function reportarAvance(force = false) {
-  if (!state.autorizacionId || state.estadoOperacion === 'INTERVENTION_REQUIRED') return progressInFlight;
-  if (!force && state.total - state.ultimoAvanceEnviado < 1) return progressInFlight;
+const PROGRESS_INTERVAL_MS = 1200;
+let progressInFlight = null;
+let lastProgressAt = -Infinity;
+
+async function reportarAvance(force = false) {
+  const authorizationId = state.autorizacionId;
+  if (!authorizationId || state.estadoOperacion === 'INTERVENTION_REQUIRED') return;
   const amount = state.total.toFixed(2);
   const gallons = (state.total / state.combustible.precio).toFixed(3);
-  state.galones = Number(gallons);
-  state.ultimoAvanceEnviado = state.total;
-  const snapshot = {...state, despachoTimer:null};
-  transactionsService.checkpoint(snapshot);
-  progressInFlight = progressInFlight.then(async () => {
-    if (state.estadoOperacion === 'INTERVENTION_REQUIRED') throw Error('Requiere intervención');
-    return authorizationService.progress(state.autorizacionId, amount, gallons);
-  });
-  progressInFlight.catch(error => requerirIntervencion(error));
-  return progressInFlight;
+  if (force || Number(amount) - state.ultimoAvanceEnviado >= 1) {
+    transactionsService.checkpoint({...state, galones: Number(gallons), despachoTimer: null});
+  }
+  if (force) {
+    state.galones = Number(gallons);
+    await progressInFlight;
+    if (state.autorizacionId !== authorizationId || state.estadoOperacion === 'INTERVENTION_REQUIRED')
+      throw Error('El despacho requiere revisión');
+    if (Number(amount) === state.ultimoAvanceEnviado) return;
+  } else if (progressInFlight || Number(amount) - state.ultimoAvanceEnviado < 1 ||
+             performance.now() - lastProgressAt < PROGRESS_INTERVAL_MS) {
+    return;
+  }
+  lastProgressAt = performance.now();
+  const request = authorizationService.progress(authorizationId, amount, gallons);
+  progressInFlight = request;
+  try {
+    await request;
+    if (state.autorizacionId === authorizationId) state.ultimoAvanceEnviado = Number(amount);
+  } catch (error) {
+    if (state.autorizacionId === authorizationId) requerirIntervencion(error);
+    if (force) throw error;
+  } finally {
+    if (progressInFlight === request) progressInFlight = null;
+  }
 }
 
 function requerirIntervencion(error) {
@@ -1954,10 +1957,13 @@ async function detenerDespacho(automatico = false) {
   } else {
     hablar(automatico ? t('voz_prepago_listo') : t('voz_detenida'));
   }
+  mostrarPantalla('pantalla-procesamiento');
+  $('proc-titulo').textContent = 'Confirmando el despacho';
+  $('proc-pista').textContent = 'Espera un momento…';
   try { await reportarAvance(true); } catch { return; }
   if (state.estadoOperacion === 'INTERVENTION_REQUIRED') return;
   marcarEstadoOperacion('FINALIZADO');
-  finDeCarga();
+  void mostrarResumen();
 }
 
 /**
@@ -1973,13 +1979,6 @@ function marcarEstadoOperacion(estado) {
   if (!el) return;
   el.textContent = estado === 'PAYMENT_PENDING' ? 'Pago pendiente' : estado === 'INTERVENTION_REQUIRED' ? 'Requiere intervención' : t('op_' + estado.toLowerCase());
   el.setAttribute('data-estado', estado);
-}
-
-/** Tras la carga: postpago pasa por el cobro externo; prepago va al ticket. */
-function finDeCarga() {
-  if (state.estadoOperacion === 'INTERVENTION_REQUIRED') return;
-  if (state.modalidad === 'POSTPAGO') mostrarConsumoPostpago();
-  else void mostrarResumen();
 }
 
 // ---------- Resumen final / ticket ----------
@@ -2751,7 +2750,7 @@ function confirmarPagoNFC() {
   const zona = $('nfc-zone');
   zona.classList.add('tap');
   $('nfc-msg').textContent = 'Consultando autorización de tarjeta en Backend…';
-  setTimeout(procesarPago, 900);
+  void procesarPago();
 }
 
 /* ============================================================================
