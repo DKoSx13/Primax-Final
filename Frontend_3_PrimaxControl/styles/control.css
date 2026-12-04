@@ -152,3 +152,22 @@ html,body{max-width:100%;overflow-x:hidden}.layout{grid-template-columns:minmax(
 .movement-table table{min-width:1000px;table-layout:auto}.movement-table th,.movement-table td{white-space:nowrap;overflow-wrap:normal;word-break:normal}.movement-table th:first-child,.movement-table td:first-child{min-width:145px}.movement-table .movement-number{min-width:130px;text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 
 .metric.metric-eco{background:#eaf8ed;border-color:#bee2c6}.metric-eco strong,.metric-eco span{color:#185637}
+
+.accounts-table table { min-width: 850px; }
+.accounts-table th,
+.accounts-table td { overflow-wrap: normal; word-break: normal; }
+.accounts-table th { white-space: nowrap; }
+.accounts-table td:first-child { min-width: 170px; max-width: 260px; }
+.accounts-table td:nth-child(5) { min-width: 170px; }
+.accounts-table .account-email { overflow-wrap: anywhere; }
+.accounts-table .badge { display: inline-block; max-width: 130px; white-space: normal; }
+.account-station { display: block; white-space: nowrap; }
+.account-actions { display: grid; justify-items: start; gap: 9px; }
+.account-actions button { white-space: nowrap; }
+.danger-outline,
+.danger-solid { padding: 9px 12px; border: 1px solid #a61b29; border-radius: 8px; font-weight: 700; }
+.danger-outline { color: #a61b29; background: #fff3f4; }
+.danger-outline:hover { background: #ffe3e6; }
+.danger-solid { color: #fff; background: #a61b29; }
+.danger-solid:hover { background: #861726; }
+.account-disable-form .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }

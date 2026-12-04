@@ -18,3 +18,13 @@ export function ecoDigitalMetricMarkup(count) {
   if (!Number.isSafeInteger(count) || count < 0) return '';
   return `<article class="metric metric-eco"><span>Impacto ambiental</span><strong>${new Intl.NumberFormat("es-PE").format(count)}</strong><small>Comprobantes sin impresión</small></article>`;
 }
+
+export const incidentTypeLabel = (code) =>
+  ['OPERATION_REVIEW', 'OPERATION-REVIEW'].includes(code)
+    ? 'Revisión de operación'
+    : code.replaceAll('_', '-');
+
+export function incidentSummary(summary) {
+  const value = summary?.trim();
+  return value && value !== '-' && value !== '—' ? summary : 'Sin descripción';
+}

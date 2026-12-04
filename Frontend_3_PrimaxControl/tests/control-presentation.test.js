@@ -1,9 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { administrativeAccountForm, ecoDigitalMetricMarkup, fuelSummaryMarkup } from '../js/control-presentation.js';
+import { administrativeAccountForm, ecoDigitalMetricMarkup, fuelSummaryMarkup, incidentTypeLabel, incidentSummary } from '../js/control-presentation.js';
 import { renderDateInputs } from '../js/date-input.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+
+test('incident presentation preserves descriptions and labels missing summaries', () => {
+  assert.equal(incidentTypeLabel('OPERATION_REVIEW'), 'Revisión de operación');
+  assert.equal(incidentTypeLabel('OPERATION-REVIEW'), 'Revisión de operación');
+  assert.equal(incidentTypeLabel('INC_001'), 'INC-001');
+  for (const missing of [null, '', ' - ', '—']) assert.equal(incidentSummary(missing), 'Sin descripción');
+  assert.equal(incidentSummary('Revisión solicitada'), 'Revisión solicitada');
+});
 
 test('direct administrative account form is global only and keeps internal role and permission values', () => {
   const session = { global: true, stations: [{ id: 'station-a', name: 'Primax Sur', code: 'SUR' }], permissions: ['ADMIN_CONTROL_ACCESS', 'ADMIN_DASHBOARD_VIEW', 'ADMIN_INCIDENT_VIEW'] };

@@ -5,7 +5,7 @@ import { canViewStation, initialView, incidentMessage, controlModules, visibleMo
 import { createControlApi } from './control-api.js';
 import { assistancePanel, bindAssistanceActions, stopAssistancePolling, startAssistanceNotifications, resetAssistanceNotifications } from './assistance.js';
 import { createPrintAgent } from './print-agent.js';
-import { administrativeAccountForm, ecoDigitalMetricMarkup, fuelSummaryMarkup, permissionGroups, permissionLabel } from './control-presentation.js';
+import { administrativeAccountForm, ecoDigitalMetricMarkup, fuelSummaryMarkup, incidentTypeLabel, incidentSummary, permissionGroups, permissionLabel } from './control-presentation.js';
 import { movementKindLabel, formatLiters } from './movement-presentation.js';
 import { operationStatusLabel, operationFinancialLabel, operationDetailStatusLabel } from './operation-labels.js';
 import { parseDisplayDate, renderDateInputs } from './date-input.js';
@@ -82,7 +82,7 @@ function stationsOptions(selected = selectedStation) {
 
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString('es-PE') : '—';
 const paymentLabel = (value) => ({ CAPTURED: 'Pago confirmado', PAID: 'Pagado', PENDING: 'Pendiente', PAYMENT_PENDING: 'Pago pendiente', PARTIAL: 'Parcial', REJECTED: 'Rechazado', REFUNDED: 'Reembolsado', CANCELLED: 'Cancelado', ERROR: 'Error', REVIEW: 'En revisión', INTERVENTION_REQUIRED: 'Intervención requerida', SETTLED: 'Liquidado', CLOSED: 'Cerrado', ACTIVE: 'Activo' })[value] || value || '—';
-const statusLabel = (value) => ({ OPEN: 'Abierta', IN_REVIEW: 'En revisión', RESOLVED: 'Resuelta', DISMISSED: 'Descartada', ACTIVE: 'Activa', INACTIVE: 'Inactiva', PENDING: 'Pendiente', PENDING_APPROVAL: 'Pendiente de aprobación', APPROVED: 'Aprobada', DISABLED: 'Deshabilitada', DISPONIBLE: 'Disponible', EN_USO: 'En uso', BLOQUEADA: 'Bloqueada', ABIERTO: 'Abierto', CERRADO: 'Cerrado', READY: 'Lista', EN_ATENCION: 'En atención', FUERA_DE_SERVICIO: 'Fuera de servicio', ASISTENCIA: 'Requiere asistencia', INTERVENTION_REQUIRED: 'Requiere intervención' })[value] || paymentLabel(value);
+const statusLabel = (value) => ({ OPEN: 'Abierta', IN_REVIEW: 'En revisión', RESOLVED: 'Resuelta', DISMISSED: 'Descartada', ACTIVE: 'Activa', INACTIVE: 'Inactiva', PENDING: 'Pendiente', PENDING_APPROVAL: 'Pendiente de aprobación', APPROVED: 'Aprobada', DISABLED: 'Deshabilitada', DISPONIBLE: 'Disponible', EN_USO: 'En uso', BLOQUEADA: 'Bloqueada', ABIERTO: 'Abierto', CERRADO: 'Cerrado', READY: 'Lista', EN_ATENCION: 'En atención', FUERA_DE_SERVICIO: 'Fuera de servicio', ASISTENCIA: 'Requiere asistencia', INTERVENTION_REQUIRED: 'Requiere intervención', LEGACY: 'Histórico' })[value] || paymentLabel(value);
 const roleLabel = (value) => ({ SYSTEM_ADMIN: 'Administrador del sistema', SUPER_ADMIN: 'Administrador del sistema', ADMIN: 'Administrador', ENCARGADO: 'Encargado' })[value] || value || '—';
 const permissionMask = (value) => value == null ? '—' : esc(value);
 
@@ -236,7 +236,7 @@ async function renderIncidents(filters = {}) {
   try {
     const query = queryString({ stationId, status: filters.status });
     const rows = await api(`/control/incidents?${query}`);
-    document.querySelector('#content').innerHTML = `${heading('SEGUIMIENTO', 'Incidencias', `${rows.length} registros en esta estación.`)}<form id="incident-filters" class="filter-bar"><label>Estado<select name="status"><option value="">Todos</option>${['OPEN','IN_REVIEW','RESOLVED','DISMISSED'].map((status) => `<option ${filters.status === status ? 'selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label><button class="secondary">Filtrar</button></form><section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Tipo</th><th>Resumen</th><th>Estado</th><th>Fecha</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td><span class="code">${esc(row.code.replaceAll('_', '-'))}</span></td><td>${esc(row.summary)}</td><td><span class="badge">${esc(statusLabel(row.status))}</span></td><td>${stamp(row.createdAt)}</td><td><button class="text-button" data-incident="${row.id}">Detalle</button></td></tr>`).join('') || '<tr><td colspan="5">No hay incidencias.</td></tr>'}</tbody></table></section><dialog id="incident-dialog"></dialog>`;
+    document.querySelector('#content').innerHTML = `${heading('SEGUIMIENTO', 'Incidencias', `${rows.length} registros en esta estación.`)}<form id="incident-filters" class="filter-bar"><label>Estado<select name="status"><option value="">Todos</option>${['OPEN','IN_REVIEW','RESOLVED','DISMISSED'].map((status) => `<option ${filters.status === status ? 'selected' : ''}>${statusLabel(status)}</option>`).join('')}</select></label><button class="secondary">Filtrar</button></form><section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Tipo</th><th>Resumen</th><th>Estado</th><th>Fecha</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td><span class="code">${esc(incidentTypeLabel(row.code))}</span></td><td>${esc(incidentSummary(row.summary))}</td><td><span class="badge">${esc(statusLabel(row.status))}</span></td><td>${stamp(row.createdAt)}</td><td><button class="text-button" data-incident="${row.id}">Detalle</button></td></tr>`).join('') || '<tr><td colspan="5">No hay incidencias.</td></tr>'}</tbody></table></section><dialog id="incident-dialog"></dialog>`;
   } catch (error) { showError(error); }
 }
 
@@ -245,8 +245,68 @@ async function renderAccounts(message = '') {
   if (!session.global) { document.querySelector('#content').innerHTML = `${heading('ACCESO', 'Personal y accesos')}${panel('Solo el Administrador del sistema puede aprobar cuentas y modificar permisos.', 'denied')}`; return; }
   try {
     accountRows = await api('/control/accounts');
-    document.querySelector('#content').innerHTML = `${heading('ACCESO ADMINISTRATIVO', 'Personal y accesos', 'Cuentas, estaciones y permisos del personal autorizado.')}<section class="panel table-wrap" tabindex="0"><table><thead><tr><th>Persona</th><th>Rol</th><th>Estado</th><th>Correo</th><th>Estaciones</th><th>Permisos activos</th><th>Acciones</th></tr></thead><tbody>${accountRows.map((row) => `<tr><td>${esc(row.user.name)}<small class="subcell">${esc(row.user.email)}</small></td><td>${esc(roleLabel(row.role))}</td><td><span class="badge">${esc(statusLabel(row.status))}</span></td><td>${row.emailVerifiedAt ? 'Verificado' : 'Pendiente'}</td><td>${row.stations.map((item) => esc(item.station.code)).join(', ') || '—'}</td><td><small>${row.grants.map((grant) => esc(permissionLabel(grant))).join(', ') || '—'}</small></td><td>${row.status === 'PENDING_APPROVAL' ? `<button class="text-button" data-edit-account="${row.user.id}">Aprobar</button><button class="text-button" data-account-status="REJECTED" data-user="${row.user.id}">Rechazar</button>` : row.status === 'APPROVED' ? `<button class="text-button" data-edit-account="${row.user.id}">Permisos / estaciones</button><button class="text-button" data-account-status="DISABLED" data-user="${row.user.id}">Deshabilitar</button>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7">Sin cuentas administrativas.</td></tr>'}</tbody></table></section><dialog id="account-dialog"></dialog>${administrativeAccountForm(session, esc, message)}`;
+    const rows = accountRows.map((row) => {
+      const userId = esc(row.user.id);
+      const buttons = row.status === 'PENDING_APPROVAL'
+        ? `<button class="secondary" data-edit-account="${userId}">Aprobar</button><button class="danger-outline" data-account-status="REJECTED" data-user="${userId}">Rechazar</button>`
+        : row.status === 'APPROVED'
+          ? `<button class="secondary" data-edit-account="${userId}">Permisos / estaciones</button><button class="danger-outline" data-account-status="DISABLED" data-user="${userId}">Deshabilitar</button>`
+          : '—';
+      return `<tr>
+        <td><strong>${esc(row.user.name)}</strong><small class="subcell account-email">${esc(row.user.email)}</small><small class="subcell">${row.emailVerifiedAt ? 'Correo verificado' : 'Correo pendiente'}</small></td>
+        <td>${esc(roleLabel(row.role))}</td>
+        <td><span class="badge">${esc(statusLabel(row.status))}</span></td>
+        <td>${row.stations.map(({ station }) => `<span class="account-station">${esc(station.code)}</span>`).join('') || '—'}</td>
+        <td><small>${row.grants.map((grant) => esc(permissionLabel(grant))).join(', ') || '—'}</small></td>
+        <td><div class="account-actions">${buttons}</div></td>
+      </tr>`;
+    });
+    document.querySelector('#content').innerHTML = `${heading('ACCESO ADMINISTRATIVO', 'Personal y accesos', 'Cuentas, estaciones y permisos del personal autorizado.')}
+      <section class="panel table-wrap accounts-table" tabindex="0" aria-label="Cuentas administrativas">
+        <table>
+          <thead><tr><th>Persona</th><th>Rol</th><th>Estado</th><th>Estaciones</th><th>Permisos activos</th><th>Acciones</th></tr></thead>
+          <tbody>${rows.join('') || '<tr><td colspan="6">Sin cuentas administrativas.</td></tr>'}</tbody>
+        </table>
+      </section>
+      <dialog id="account-dialog"></dialog>${administrativeAccountForm(session, esc, message)}`;
   } catch (error) { showError(error); }
+}
+
+function confirmAccountDisable(account) {
+  const dialog = document.querySelector('#account-dialog');
+  dialog.innerHTML = `<form method="dialog" class="account-disable-form">
+    <h2 id="account-disable-title">Deshabilitar cuenta</h2>
+    <p>Confirma que deseas deshabilitar a <strong>${esc(account.user.name)}</strong>. Sus sesiones se invalidarán.</p>
+    <label>Motivo<input name="reason" required minlength="3" maxlength="300"></label>
+    <label>Contraseña del Administrador del sistema<input name="password" type="password" autocomplete="current-password" required maxlength="72"></label>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" data-cancel-disable>Cancelar</button>
+      <button type="submit" value="confirm" class="danger-solid">Confirmar deshabilitación</button>
+    </div>
+  </form>`;
+  dialog.setAttribute('aria-labelledby', 'account-disable-title');
+  dialog.returnValue = '';
+  const form = dialog.querySelector('form');
+  const reason = form.elements.reason;
+  form.addEventListener('submit', (event) => {
+    if (reason.value.trim().length >= 3) return;
+    event.preventDefault();
+    reason.setCustomValidity('Ingresa un motivo de al menos tres caracteres.');
+    reason.reportValidity();
+  });
+  reason.addEventListener('input', () => reason.setCustomValidity(''));
+  dialog.querySelector('[data-cancel-disable]').onclick = () => dialog.close('cancel');
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => {
+      const input = dialog.returnValue === 'confirm'
+        ? { reason: reason.value.trim(), password: form.elements.password.value }
+        : null;
+      dialog.replaceChildren();
+      dialog.removeAttribute('aria-labelledby');
+      resolve(input);
+    }, { once: true });
+    dialog.showModal();
+  });
 }
 
 async function renderAudit(filters = {}) {
@@ -483,7 +543,7 @@ document.addEventListener('click', async (event) => {
       const detail = await api(`/control/incidents/${encodeURIComponent(target.dataset.incident)}`);
       const isInc001 = detail.code === 'INC_001';
       const dialog = document.querySelector('#incident-dialog');
-      dialog.innerHTML = `<form method="dialog"><button class="close" aria-label="Cerrar">×</button></form><p class="eyebrow">${esc(detail.code.replaceAll('_', '-'))}</p><h2>${esc(detail.summary)}</h2><p>${esc(statusLabel(detail.status))}</p>${isInc001 ? '<section class="incident-notice"><strong>Pago confirmado · despacho cero · operación detenida.</strong><br>Resolver esta incidencia no reembolsa el pago.</section>' : ''}<dl><dt>Operación</dt><dd>${esc(detail.operationId || '—')}</dd><dt>Pago</dt><dd>${esc(statusLabel(detail.payment?.status))} ${detail.payment ? `· ${fmt(detail.payment.amount)} · reembolso ${fmt(detail.payment.refundedAmount)}` : ''}</dd><dt>Despacho</dt><dd>${esc(detail.authorization?.dispensedAmount ?? '—')} PEN · ${esc(detail.authorization?.dispensedGallons ?? '—')} gal</dd><dt>Resolución</dt><dd>${esc(detail.resolution || 'Pendiente')}</dd></dl>${has('ADMIN_INCIDENT_MANAGE') && ['OPEN','IN_REVIEW'].includes(detail.status) ? `<div class="actions">${detail.status === 'OPEN' ? '<button class="secondary" data-incident-status="IN_REVIEW">Iniciar revisión</button>' : '<button class="primary" data-incident-status="RESOLVED">Resolver</button>'}<button class="quiet" data-incident-status="DISMISSED">Descartar</button></div>` : ''}`;
+      dialog.innerHTML = `<form method="dialog"><button class="close" aria-label="Cerrar">×</button></form><p class="eyebrow">${esc(incidentTypeLabel(detail.code))}</p><h2>${esc(incidentSummary(detail.summary))}</h2><p>${esc(statusLabel(detail.status))}</p>${isInc001 ? '<section class="incident-notice"><strong>Pago confirmado · despacho cero · operación detenida.</strong><br>Resolver esta incidencia no reembolsa el pago.</section>' : ''}<dl><dt>Operación</dt><dd>${esc(detail.operationId || '—')}</dd><dt>Pago</dt><dd>${esc(statusLabel(detail.payment?.status))} ${detail.payment ? `· ${fmt(detail.payment.amount)} · reembolso ${fmt(detail.payment.refundedAmount)}` : ''}</dd><dt>Despacho</dt><dd>${esc(detail.authorization?.dispensedAmount ?? '—')} PEN · ${esc(detail.authorization?.dispensedGallons ?? '—')} gal</dd><dt>Resolución</dt><dd>${esc(detail.resolution || 'Pendiente')}</dd></dl>${has('ADMIN_INCIDENT_MANAGE') && ['OPEN','IN_REVIEW'].includes(detail.status) ? `<div class="actions">${detail.status === 'OPEN' ? '<button class="secondary" data-incident-status="IN_REVIEW">Iniciar revisión</button>' : '<button class="primary" data-incident-status="RESOLVED">Resolver</button>'}<button class="quiet" data-incident-status="DISMISSED">Descartar</button></div>` : ''}`;
       dialog.showModal();
       dialog.querySelectorAll('[data-incident-status]').forEach((button) => button.addEventListener('click', async () => {
         const reason = button.dataset.incidentStatus === 'IN_REVIEW' ? 'Revisión administrativa iniciada' : window.prompt('Motivo de resolución o descarte:');
@@ -544,24 +604,22 @@ document.addEventListener('click', async (event) => {
   if (target.dataset.closeAccount !== undefined) document.querySelector('#account-dialog')?.close();
   if (target.dataset.accountStatus) {
     const isReject = target.dataset.accountStatus === 'REJECTED';
-    const reason = window.prompt(isReject ? 'Motivo del rechazo:' : 'Motivo para deshabilitar:');
-    if (!reason || reason.trim().length < 3) return;
-    if (!isReject && !window.confirm('Se deshabilitará esta cuenta y se invalidarán sus sesiones. ¿Continuar?')) return;
-    const password = isReject ? undefined : await new Promise((resolve) => {
-      const dialog = document.querySelector('#account-dialog');
-      dialog.innerHTML = '<form method="dialog"><h2>Confirma tu identidad</h2><label>Contraseña del Administrador del sistema<input name="password" type="password" autocomplete="current-password" required maxlength="72"></label><div class="dialog-actions"><button type="submit" value="confirm" class="primary">Deshabilitar cuenta</button><button type="button" class="secondary" data-cancel-disable>Cancelar</button></div></form>';
-      dialog.returnValue = '';
-      dialog.querySelector('[data-cancel-disable]').onclick = () => dialog.close('cancel');
-      dialog.addEventListener('close', () => {
-        const value = dialog.returnValue === 'confirm' ? dialog.querySelector('[name=password]').value : null;
-        dialog.replaceChildren();
-        resolve(value);
-      }, { once: true });
-      dialog.showModal();
-    });
-    if (!isReject && !password) return;
-    try { await api(`/control/accounts/${target.dataset.user}/${isReject ? 'reject' : 'disable'}`, { method: 'POST', body: JSON.stringify({ reason: reason.trim(), ...(!isReject ? { password } : {}) }) }); await renderAccounts(); }
-    catch (error) { window.alert(incidentMessage(error)); }
+    const account = accountRows.find(({ user }) => user.id === target.dataset.user);
+    if (!account) return;
+    let input;
+    if (isReject) {
+      const reason = window.prompt('Motivo del rechazo:')?.trim();
+      if (!reason || reason.length < 3) return;
+      input = { reason };
+    } else {
+      input = await confirmAccountDisable(account);
+      if (!input) return;
+    }
+    try {
+      await api(`/control/accounts/${encodeURIComponent(account.user.id)}/${isReject ? 'reject' : 'disable'}`, { method: 'POST', body: JSON.stringify(input) });
+      await renderAccounts();
+    } catch (error) { window.alert(incidentMessage(error)); }
+
   }
 });
 
