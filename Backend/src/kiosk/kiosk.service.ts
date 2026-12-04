@@ -8,7 +8,6 @@ import {
   HttpException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { signedGatewayRequest, signedGatewayThrottler } from './signed-gateway';
 import {
   createHash,
   createHmac,
@@ -95,9 +94,6 @@ export class KioskService {
       .update(message)
       .digest('hex');
     if (!equal(expected, signature)) throw new UnauthorizedException();
-  }
-  isSignedGatewayRequest(req: Request): boolean {
-    return signedGatewayRequest(req, this.config, () => this.verifyGateway(req));
   }
   async limitTechnical(req: Request) {
     const identity =
@@ -741,8 +737,3 @@ export class KioskService {
     return { kind: 'kiosk' as const, stationId };
   }
 }
-
-export const kioskThrottlerOptions = {
-  inject: [KioskService],
-  useFactory: signedGatewayThrottler,
-};

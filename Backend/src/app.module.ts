@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { kioskThrottlerOptions } from './kiosk/kiosk.service';
+import { KioskService } from './kiosk/kiosk.service';
+import { kioskThrottlerOptions } from './kiosk/signed-gateway';
 import { validateEnvironment } from './config/environment';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
@@ -23,7 +24,7 @@ import { AssistanceModule } from './assistance/assistance.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     PrismaModule,
-    ThrottlerModule.forRootAsync(kioskThrottlerOptions),
+    ThrottlerModule.forRootAsync(kioskThrottlerOptions(KioskService)),
     AlertsModule,
     AuthModule,
     MembershipsModule,

@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { hashSync } from 'bcryptjs';
 import { Request } from 'express';
-import { KioskService, kioskThrottlerOptions } from './kiosk.service';
+import { KioskService } from './kiosk.service';
+import { kioskThrottlerOptions } from './signed-gateway';
 import { KioskStore } from './redis-store';
 import { PrismaService } from '../prisma/prisma.service';
 import { kioskRoute } from './policy';
@@ -112,9 +113,9 @@ function fixture() {
 }
 describe('operator security across independent function instances', () => {
   it('exempts only requests with a current verified gateway signature', () => {
-    const { a } = fixture();
+    const { a, config } = fixture();
     const path = '/api/v1/kiosk/session';
-    const [policy] = kioskThrottlerOptions.useFactory(a) as {
+    const [policy] = kioskThrottlerOptions(KioskService).useFactory(a, config) as {
       ttl: number;
       limit: number;
       skipIf(context: ExecutionContext): boolean;

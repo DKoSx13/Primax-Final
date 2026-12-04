@@ -1,9 +1,9 @@
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Type, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerModuleOptions } from '@nestjs/throttler';
 import { Request } from 'express';
 
-export function signedGatewayRequest(
+function signedGatewayRequest(
   request: Request,
   config: ConfigService,
   verify: () => void,
@@ -21,12 +21,18 @@ export function signedGatewayRequest(
 }
 
 // Signed traffic retains its per-terminal Redis limits after HMAC verification.
-export function signedGatewayThrottler(kiosk: {
-  isSignedGatewayRequest(request: Request): boolean;
-}): ThrottlerModuleOptions {
-  return [{
-    ttl: 60000,
-    limit: 120,
-    skipIf: (context) => kiosk.isSignedGatewayRequest(context.switchToHttp().getRequest<Request>()),
-  }];
+type GatewayVerifier = { verifyGateway(request: Request): void };
+
+export function kioskThrottlerOptions(verifier: Type<GatewayVerifier>) {
+  return {
+    inject: [verifier, ConfigService],
+    useFactory: (gateway: GatewayVerifier, config: ConfigService): ThrottlerModuleOptions => [{
+      ttl: 60000,
+      limit: 120,
+      skipIf: (context) => {
+        const request = context.switchToHttp().getRequest<Request>();
+        return signedGatewayRequest(request, config, () => gateway.verifyGateway(request));
+      },
+    }],
+  };
 }
