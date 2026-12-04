@@ -8,7 +8,7 @@ data:
   ACADEMIC_IDENTITY_CHECK: "true"
   ACCOUNT_VERIFICATION_PROVIDER: local-demo
   COMPOSE_PROJECT_NAME: primax-v2-final
-  CORS_ORIGINS: http://localhost:28281,http://127.0.0.1:28281,http://localhost:28282,http://127.0.0.1:28282,http://localhost:28283,http://127.0.0.1:28283
+  CORS_ORIGINS: http://localhost:28481,http://127.0.0.1:28481,http://localhost:28482,http://127.0.0.1:28482,http://localhost:28483,http://127.0.0.1:28483,http://localhost:28484,http://127.0.0.1:28484
   DATABASE_PURPOSE: local-v12.1-demo
   DEMO_CONTROL_ADMIN_EMAIL: control-original@primax.local
   DEMO_CONTROL_ADMIN_ENABLED: 'true'
@@ -30,7 +30,7 @@ data:
   PORT: '3000'
   POSTGRES_DB: primax_astra_original_local
   POSTGRES_USER: astra_original
-  PRIMAX_CONTROL_PUBLIC_URL: http://localhost:28283
+  PRIMAX_CONTROL_PUBLIC_URL: http://localhost:28483
   PRIME_DEBT_LIMIT: '200'
   SHOW_DEMO_ADMIN_CREDENTIALS: 'false'
   SOLES_PER_POINT: '9'

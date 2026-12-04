@@ -165,7 +165,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: CORS_ORIGINS
-              value: http://localhost:28281,http://127.0.0.1:28281,http://localhost:28282,http://127.0.0.1:28282,http://localhost:28283,http://127.0.0.1:28283
+              value: http://localhost:28481,http://127.0.0.1:28481,http://localhost:28482,http://127.0.0.1:28482,http://localhost:28483,http://127.0.0.1:28483,http://localhost:28484,http://127.0.0.1:28484
             - name: PORT
               value: '3000'
           resources:
@@ -509,7 +509,7 @@ spec:
             - name: FUELFLOW_GATEWAY_UPSTREAM
               value: http://fuelflow-gateway:3001
             - name: PRIME_WEB_PORT
-              value: '28282'
+              value: '28482'
           resources:
             requests:
               cpu: 25m
@@ -745,11 +745,11 @@ spec:
             - name: BACKEND_ORIGIN
               value: http://backend:3000
             - name: FUELFLOW_COOKIE_SCOPE
-              value: '28281'
+              value: '28481'
             - name: FUELFLOW_LOCAL_HTTP
               value: 'true'
             - name: FUELFLOW_PUBLIC_ORIGIN
-              value: http://127.0.0.1:28281
+              value: http://127.0.0.1:28481
             - name: FUELFLOW_TERMINAL_CODE
               value: PRIMAX-SUR-T01
             - name: KIOSK_GATEWAY_SECRET
@@ -833,11 +833,11 @@ spec:
             - name: BACKEND_ORIGIN
               value: http://backend:3000
             - name: FUELFLOW_COOKIE_SCOPE
-              value: '28284'
+              value: '28484'
             - name: FUELFLOW_LOCAL_HTTP
               value: 'true'
             - name: FUELFLOW_PUBLIC_ORIGIN
-              value: http://127.0.0.1:28284
+              value: http://127.0.0.1:28484
             - name: FUELFLOW_TERMINAL_CODE
               value: PRIMAX-SUR-T02
             - name: KIOSK_GATEWAY_SECRET
@@ -921,7 +921,7 @@ spec:
             - name: FUELFLOW_GATEWAY_UPSTREAM
               value: http://fuelflow-gateway-t02:3001
             - name: PRIME_WEB_PORT
-              value: '28282'
+              value: '28482'
           resources:
             requests:
               cpu: 25m
