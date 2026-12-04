@@ -4,7 +4,7 @@ Monorepo académico de autoservicio de combustible. FuelFlow opera los terminale
 
 ## Instalar
 
-Requiere Git, conexión a Internet para la primera compilación y Docker con Compose v2 o posterior. En Windows use Docker Desktop con contenedores Linux. Reserve como referencia 4 GB de RAM y 15 GB de almacenamiento para Docker.
+Requiere Git, conexión a Internet para la primera compilación y Docker con Compose v2 o posterior. Reserve como referencia 4 GB de RAM y 15 GB de almacenamiento para Docker.
 
 ```sh
 git clone https://github.com/DKoSx13/Primax-Final.git
