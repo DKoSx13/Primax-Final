@@ -14,6 +14,8 @@ docker compose up -d
 
 Los valores de demostración vienen incluidos en Compose. El primer arranque prepara los volúmenes, aplica las migraciones y carga los datos iniciales. Compruebe el resultado con `docker compose ps -a`. Deben aparecer 15 servicios saludables y dos jobs finalizados con código 0, `volume-guard` y `bootstrap`.
 
+En Windows, use Docker Desktop con contenedores Linux y ejecute los mismos comandos desde PowerShell. Git conserva LF en las migraciones y los archivos de arranque que lo requieren. La instalación se validó en Docker Engine sobre Linux. Docker Desktop para Windows queda pendiente de una prueba nativa.
+
 | Aplicación | Directorio real | URL |
 | --- | --- | --- |
 | FuelFlow T01 | `Frontend_1_FuelFlow/` | http://127.0.0.1:28281 |
@@ -39,12 +41,12 @@ Las contraseñas de la tabla pertenecen al perfil local. FuelFlow T01 y T02 se h
 
 ## Recorridos de aceptación
 
-1. **FuelFlow T01.** Inicie una atención e introduzca `ABC-123` por teclado. Para la boleta puede usar el DNI demo `12345678`. Seleccione combustible, prepago y Yape o Plin demo. Confirme el pago, espere el despacho y finalice con boleta. Use **No imprimir y finalizar** y compruebe que la terminal vuelve a estar disponible.
-2. **FuelFlow T02.** Abra el segundo puerto en otra pestaña y compruebe en Control que corresponde a `PRIMAX-SUR-T02`. Si quiere probar OCR, suba la [imagen de placa de prueba](PlateRecognition/fixtures/ABC-123.png). Complete una operación demo y pulse **Imprimir y finalizar**. Compruebe que se registra el trabajo simulado y que el resultado identifica la simulación. Puede pedir asistencia desde una atención y resolverla desde Control.
+1. **FuelFlow T01.** Inicie una atención e introduzca `ABC-123` por teclado. Para la boleta puede usar el DNI demo `12345678`. Seleccione combustible, prepago y Yape o Plin demo. Confirme el pago, espere el despacho y finalice con boleta. Use **No imprimir y finalizar**. El indicador **Comprobantes sin impresión** de Control debe aumentar en uno.
+2. **FuelFlow T02.** Abra el segundo puerto en otra pestaña y compruebe en Control que corresponde a `PRIMAX-SUR-T02`. Para probar OCR, suba la [imagen de placa de prueba](PlateRecognition/fixtures/ABC-123.png). Complete una operación demo y pulse **Imprimir y finalizar**. Compruebe el aviso **No se imprimió papel** y pulse **Volver al inicio**. Puede pedir asistencia desde una atención y resolverla desde Control.
 3. **Primax Prime.** Entre como cliente demo y revise membresía, vehículos, consumos y puntos. Puede recargar saldo demo y volver a FuelFlow para probar postpago. Para probar el registro con una cuenta distinta use un DNI sintético libre, `00000001` o `00000002`. `00000003` representa a una persona menor de edad. En **Membresía → Verificar mi cuenta**, solicite y confirme un código local.
 4. **Primax Control.** Entre como administrador, seleccione Primax Sur y revise los estados de T01 y T02, operaciones, inventario y comprobantes. Localice la boleta de FuelFlow y verifique que una reimpresión conserva su número. Repita con la cuenta de encargado para comprobar el alcance asignado.
 
-El perfil local usa pagos, comprobantes e impresión simulados. La numeración de boletas y facturas es persistente. Una atención vacía se libera tras dos minutos sin actividad. Un estado con evidencia de pago o despacho requiere recuperar la sesión o intervención autorizada. SMTP está deshabilitado en la demostración.
+El perfil local usa pagos, comprobantes e impresión simulados. La numeración de boletas y facturas es persistente. Una atención vacía se libera tras dos minutos sin actividad. Un estado con evidencia de pago o despacho requiere recuperar la sesión o intervención autorizada. Consulte los [recorridos de cierre y la configuración opcional de SMTP](Docs/final/cierre-academico.md).
 
 ## Arquitectura
 
