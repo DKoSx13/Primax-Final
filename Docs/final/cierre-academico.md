@@ -26,7 +26,7 @@ Si la VM usa NAT con un puerto SSH reenviado, use ese puerto con `ssh -p PUERTO`
 
 ### Canje preparado
 
-Entre en Prime como `canje.cierre@primax.local` con `CanjePrimax26!`. La cuenta sintética tiene un vehículo `QAC-027` y dos puntos obtenidos mediante una compra demo de S/ 21.30. En **Beneficios**, abra **Canje de práctica del cierre** y confirme el canje de dos puntos. Compruebe que **Mis canjes** muestra el cupón y que el saldo de puntos queda en cero.
+En la VM del cierre, entre en Prime como `canje.cierre@primax.local` con `CanjePrimax26!`. En **Consumos** puede consultar la compra de S/ 21.30 del vehículo `QAC-027`. La compra ganó dos puntos que se usaron en **Canje de práctica del cierre**. En **Beneficios → Mis canjes** puede consultar el cupón emitido. El saldo quedó en cero. La cuenta y ese beneficio de prueba pertenecen a la base de la VM. Un clon nuevo carga las cuentas y beneficios de demostración del README.
 
 ### Impacto ambiental e impresión
 
