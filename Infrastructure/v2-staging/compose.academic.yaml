@@ -1,0 +1,177 @@
+name: primax-final-academic
+
+x-domain: &domain
+  pull_policy: never
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  networks: [private, egress]
+  environment: &domain-env
+    NODE_ENV: production
+    APP_MODE: academic
+    DATABASE_PURPOSE: academic-demo
+    DATABASE_URL: ${DATABASE_URL:?Neon pooled URL required}
+    DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?Neon direct URL required}
+    PAYMENT_ENV: demo
+    DEMO_WALLET_ENABLED: "true"
+    SHOW_DEMO_ADMIN_CREDENTIALS: "false"
+    PASSWORD_RESET_DELIVERY: disabled
+    ACADEMIC_IDENTITY_CHECK: "true"
+    PORT: 3000
+    JWT_SECRET: ${JWT_SECRET:?Academic JWT secret required}
+    KIOSK_API_KEY: ${KIOSK_API_KEY:?Academic kiosk key required}
+    KIOSK_GATEWAY_SECRET: ${KIOSK_GATEWAY_SECRET:?Academic HMAC secret required}
+    KIOSK_REDIS_REST_URL: ${KIOSK_REDIS_REST_URL:?Upstash REST URL required}
+    KIOSK_REDIS_REST_TOKEN: ${KIOSK_REDIS_REST_TOKEN:?Upstash REST token required}
+    KIOSK_SESSION_NAMESPACE: primax-v2-staging
+    KIOSK_OPERATOR_USER: ${KIOSK_OPERATOR_USER:?Academic operator required}
+    KIOSK_OPERATOR_PASSWORD_HASH: ${KIOSK_OPERATOR_PASSWORD_HASH:?Academic operator bcrypt required}
+    KIOSK_STATION_ID: ${KIOSK_STATION_ID:?Academic station UUID required}
+    CORS_ORIGINS: ${CORS_ORIGINS:?Four exact academic origins required}
+    PRIMAX_CONTROL_PUBLIC_URL: ${PRIMAX_CONTROL_PUBLIC_URL:?Control HTTPS origin required}
+    PLATE_RECOGNITION_URL: https://plate-recognition:8000
+    OCR_SERVICE_SECRET: ${OCR_SERVICE_SECRET:?Academic OCR secret required}
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+
+services:
+  identity-service:
+    <<: *domain
+    image: primax-v2-final-identity:lot4
+    environment:
+      <<: *domain-env
+      NODE_EXTRA_CA_CERTS: /run/academic/ocr-ca.pem
+    volumes:
+      - &ocr-ca
+        type: bind
+        source: ${ACADEMIC_TLS_DIR:?Absolute academic TLS directory required}/ocr-ca.pem
+        target: /run/academic/ocr-ca.pem
+        read_only: true
+        bind: { create_host_path: false }
+    depends_on:
+      plate-recognition: { condition: service_healthy }
+
+  catalog-service:
+    <<: *domain
+    image: primax-v2-final-catalog:lot4
+
+  commerce-service:
+    <<: *domain
+    image: primax-v2-final-commerce:lot4
+
+  administration-service:
+    <<: *domain
+    image: primax-v2-final-administration:lot4
+
+  plate-recognition:
+    image: primax-v2-final-plate-recognition:latest
+    pull_policy: never
+    command: ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "20", "--certfile", "/run/academic/ocr-cert.pem", "--keyfile", "/run/academic/ocr.key", "app:app"]
+    environment:
+      OCR_SERVICE_SECRET: ${OCR_SERVICE_SECRET:?Academic OCR secret required}
+    volumes:
+      - *ocr-ca
+      - type: bind
+        source: ${ACADEMIC_TLS_DIR:?Absolute academic TLS directory required}/ocr-cert.pem
+        target: /run/academic/ocr-cert.pem
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${ACADEMIC_TLS_DIR:?Absolute academic TLS directory required}/ocr.key
+        target: /run/academic/ocr.key
+        read_only: true
+        bind: { create_host_path: false }
+    networks: [private]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import ssl, urllib.request; urllib.request.urlopen('https://plate-recognition:8000/health', context=ssl.create_default_context(cafile='/run/academic/ocr-ca.pem'), timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  print-service:
+    image: primax-v2-final-print-service:latest
+    pull_policy: never
+    networks: [private]
+    # The public gateway does not route requests to this service in academic mode.
+    tmpfs: ["/data:uid=1000,gid=1000,mode=0700"]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+
+  gateway:
+    image: primax-v2-final-gateway:lot4
+    pull_policy: never
+    environment:
+      PORT: 3000
+      GATEWAY_ACADEMIC: "true"
+      GATEWAY_PRIME_ANDROID: "true"
+      CORS_ORIGINS: ${CORS_ORIGINS:?Four exact academic origins required}
+      OCR_URL: https://plate-recognition:8000
+      NODE_EXTRA_CA_CERTS: /run/academic/ocr-ca.pem
+    ports:
+      - "127.0.0.1:28300:3000"
+    volumes:
+      - *ocr-ca
+      - type: bind
+        source: ../../Backend/gateway/server.cjs
+        target: /app/gateway/server.cjs
+        read_only: true
+        bind: { create_host_path: false }
+    networks: [private, ingress]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      identity-service: { condition: service_healthy }
+      catalog-service: { condition: service_healthy }
+      commerce-service: { condition: service_healthy }
+      administration-service: { condition: service_healthy }
+      print-service: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  bootstrap:
+    profiles: [bootstrap]
+    image: primax-v2-final-init:lot4
+    pull_policy: never
+    command: ["node", "scripts/seed-v2-staging.cjs", "--migrate"]
+    environment:
+      APP_MODE: academic
+      PAYMENT_ENV: demo
+      DATABASE_PURPOSE: academic-demo
+      DATABASE_URL: ${DATABASE_URL:?Neon pooled URL required}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:?Neon direct URL required}
+      STAGING_V2_NEON_HOST: ${STAGING_V2_NEON_HOST:?Exact direct Neon host required}
+      KIOSK_STATION_ID: ${KIOSK_STATION_ID:?Academic station UUID required}
+      STAGING_SEED_CONFIRM: ${STAGING_SEED_CONFIRM:-}
+      STAGING_ADMIN_EMAIL: ${STAGING_ADMIN_EMAIL:-}
+      STAGING_ADMIN_PASSWORD: ${STAGING_ADMIN_PASSWORD:-}
+      STAGING_CONTROL_ADMIN_EMAIL: ${STAGING_CONTROL_ADMIN_EMAIL:-}
+      STAGING_CONTROL_ADMIN_PASSWORD: ${STAGING_CONTROL_ADMIN_PASSWORD:-}
+      STAGING_ENCARGADO_EMAIL: ${STAGING_ENCARGADO_EMAIL:-}
+      STAGING_ENCARGADO_PASSWORD: ${STAGING_ENCARGADO_PASSWORD:-}
+      STAGING_PRIME_EMAIL: ${STAGING_PRIME_EMAIL:-}
+      STAGING_PRIME_PASSWORD: ${STAGING_PRIME_PASSWORD:-}
+    volumes:
+      - type: bind
+        source: ../../Backend/scripts/seed-v2-staging.cjs
+        target: /app/scripts/seed-v2-staging.cjs
+        read_only: true
+        bind: { create_host_path: false }
+    networks: [egress]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  private: { internal: true }
+  ingress: {}
+  egress: {}

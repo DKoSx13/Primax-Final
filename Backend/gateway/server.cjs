@@ -14,7 +14,9 @@ for (const [name, origin] of Object.entries({ ...origins, ...healthOrigins })) {
   if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password)
     throw new Error(`Invalid upstream origin for ${name}`);
 }
+const academic = process.env.GATEWAY_ACADEMIC === 'true';
 const cors = (process.env.CORS_ORIGINS || '').split(',');
+if (academic && process.env.GATEWAY_PRIME_ANDROID === 'true') cors.push('https://localhost');
 const timeout = 15000;
 function json(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -29,7 +31,8 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,X-Kiosk-Key,X-Request-Id');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,X-Kiosk-Key,X-Request-Id' +
+      (academic ? ',ngrok-skip-browser-warning' : ''));
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
   }
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
@@ -47,6 +50,7 @@ const server = http.createServer(async (req, res) => {
   // Each domain exposes Swagger separately under /docs/<domain>/api/docs.
   const docs = path.match(/^\/docs\/(identity|catalog|commerce|administration)(\/.*)$/);
   const service = docs?.[1] || serviceFor(path);
+  if (academic && (docs || service === 'print')) return json(res, 404, { message: 'Ruta no encontrada' });
   if (!service) return json(res, 404, { message: 'Ruta no encontrada', requestId: id });
   const targetPath = docs ? req.url.slice(('/docs/' + service).length) : req.url;
   const target = new URL(origins[service]);

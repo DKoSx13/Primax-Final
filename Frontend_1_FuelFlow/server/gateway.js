@@ -35,7 +35,7 @@ function terminalCookies(value = '', names) {
   return { technical: one(names.technical, /^[a-f0-9]{64}$/), terminalCsrf: one(names.csrf, /^[A-Za-z0-9_-]{43}$/) };
 }
 function cookieNames(env, local) {
-  const scope = env.FUELFLOW_COOKIE_SCOPE || '';
+  const scope = local ? (env.FUELFLOW_COOKIE_SCOPE || '') : '';
   if (scope && !/^[0-9]{2,5}$/.test(scope)) fail(503, 'Configuración de terminal pendiente');
   const suffix = scope ? `-${scope}` : '';
   return {
