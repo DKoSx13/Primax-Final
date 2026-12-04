@@ -56,6 +56,22 @@ describe('SMTP configuration and local credential boundary', () => {
     delete env[key];
     expect(() => validateEnvironment(env)).toThrow();
   });
+  it('verifies implicit TLS connectivity without sending a recovery code', async () => {
+    const verify = jest.fn().mockResolvedValue(true);
+    const sendMail = jest.fn();
+    (createTransport as jest.Mock).mockReturnValue({ verify, sendMail });
+    const delivery = new RecoveryDelivery(new ConfigService({
+      PASSWORD_RESET_DELIVERY: 'smtp', SMTP_HOST: 'smtp.example.test',
+      SMTP_PORT: '465', SMTP_SECURE: 'true', SMTP_USER: 'fixture',
+      SMTP_PASSWORD: 'fixture-only',
+    }));
+    await delivery.verify();
+    expect(createTransport).toHaveBeenCalledWith(expect.objectContaining({
+      port: 465, secure: true, requireTLS: true,
+    }));
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
   it.each(['PASSWORD_RESET_TTL_MINUTES', 'PASSWORD_RESET_MAX_ATTEMPTS'])(
     'rejects invalid recovery configuration %s',
     (key) => {

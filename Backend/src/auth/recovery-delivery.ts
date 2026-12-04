@@ -29,6 +29,11 @@ export class RecoveryDelivery {
       disableUrlAccess: true,
     });
   }
+  async verify() {
+    if (this.mode !== 'smtp') throw new Error('Configure SMTP first');
+    await this.transport().verify();
+  }
+
   async send(email: string, code: string, expiresAt: Date) {
     if (this.mode === 'smtp') {
       await this.transport().sendMail({

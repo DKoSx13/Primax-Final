@@ -1,0 +1,20 @@
+# Optional outbound SMTP for the two services that send account email.
+x-smtp: &smtp
+  PASSWORD_RESET_DELIVERY: smtp
+  SMTP_HOST: ${SMTP_HOST:?Configure SMTP_HOST in the local SMTP environment}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_USER: ${SMTP_USER:?Configure SMTP_USER in the local SMTP environment}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:?Configure SMTP_PASSWORD in the local SMTP environment}
+  SMTP_FROM: ${SMTP_FROM:?Configure SMTP_FROM in the local SMTP environment}
+
+services:
+  identity-service:
+    environment: *smtp
+    networks: [data, smtp-egress]
+  administration-service:
+    environment: *smtp
+    networks: [data, smtp-egress]
+
+networks:
+  smtp-egress:

@@ -178,9 +178,11 @@ describe('Single authentication and password recovery: PostgreSQL', () => {
     });
     await verify().expect(400);
   });
-  it('SMTP failure invalidates the issued code and reports delivery failure', async () => {
+  it('SMTP failure invalidates the issued code and keeps the public response uniform', async () => {
     delivery.send.mockRejectedValueOnce(new Error('SMTP unavailable'));
-    await forgot().expect(503);
+    const existing = await forgot().expect(200);
+    const missing = await post('forgot-password', { email: 'missing@example.test' }).expect(200);
+    expect(existing.body).toEqual(missing.body);
     expect((await row()).usedAt).not.toBeNull();
     await verify('12345678').expect(400);
   });

@@ -74,7 +74,7 @@ export class PasswordResetService {
       } catch {
         this.logger.warn('Recovery delivery failed; no sensitive data logged');
         await this.db.passwordReset.updateMany({where:{id},data:{usedAt:new Date(),tokenHash:null}});
-        throw new ServiceUnavailableException('No se pudo enviar el correo. Intenta nuevamente en un minuto.');
+        // Delivery failure must not reveal whether the address belongs to an account.
       }
     }
     return response;

@@ -7,6 +7,11 @@ export class RecoveryDelivery {
   get mode(): string {
     return this.config.get<string>('PASSWORD_RESET_DELIVERY') ?? 'disabled';
   }
+  async verify() {
+    if (this.mode !== 'smtp') throw new Error('Configure SMTP first');
+    await this.transport().verify();
+  }
+
   async send(email: string, code: string, expiresAt: Date) {
     if (this.mode === 'smtp') {
       const user = this.config.get<string>('SMTP_USER');

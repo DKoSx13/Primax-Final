@@ -71,3 +71,5 @@ Snapshot del candidato 7153606ae80c40950e462d91df407699df2c137f. Se excluyeron d
 ## Cierre académico del 3 de diciembre
 
 Se retomó `main` en `9dbec52`, nueve commits por delante de la referencia local de GitHub `3180118`, con el respaldo previo en `~/primax-backups/cierre-20261203-135209`. FuelFlow y Control pasan 195/195 y 38/38 pruebas unitarias. Se incorporó el cierre con elección explícita `SKIPPED`, el conteo por estación y permiso en Control, la confirmación de impresión simulada y el mensaje de derivación al supervisor. Queda por comprobar el recorrido en los contenedores actualizados.
+
+Se validaron los parámetros STARTTLS y TLS implícito con Nodemailer instrumentado en la suite focalizada previa al reinicio de la sesión. El override SMTP mantiene la red privada de datos y añade salida únicamente a Identity y Administration. `.env.smtp` se encuentra ignorado y no existe en este checkout. La verificación real y la recepción quedan pendientes de las credenciales del propietario.
